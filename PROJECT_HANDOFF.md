@@ -120,23 +120,70 @@ Tài liệu bàn giao để tiếp tục phát triển dự án trên máy tính
 
 ---
 
-## 6. Hướng dẫn chạy trên máy tính mới
+## 6. Hướng dẫn cài đặt công cụ trên máy tính mới
+
+### 6.1. Link tải & cài đặt từng công cụ
+1. **Godot Engine 4.x (Bắt buộc — bản Standard / GDScript, không cần bản .NET):**
+   - Windows: https://godotengine.org/download/windows/
+   - macOS: https://godotengine.org/download/macos/
+   - *(Dự án dùng renderer `GL Compatibility`, chạy tốt cả trên máy không có card rời).*
+2. **Git (Bắt buộc để tải & đồng bộ code):**
+   - Tải tại: https://git-scm.com/downloads
+   - Khi cài trên Windows, giữ mặc định và đảm bảo có tích **Git Credential Manager** để tự mở trình duyệt đăng nhập GitHub khi push.
+   - Sau khi cài, mở PowerShell/Terminal cấu hình tên & email 1 lần:
+     ```powershell
+     git config --global user.name "caotranthien"
+     git config --global user.email "email-github-cua-ban@gmail.com"
+     ```
+3. **Python 3 (Tùy chọn — chỉ cần khi chạy script cắt ảnh trong `tools/*.py`):**
+   - Tải tại: https://www.python.org/downloads/
+   - Khi cài trên Windows, nhớ tích ô **`Add python.exe to PATH`**.
+   - Cài thư viện xử lý ảnh:
+     ```powershell
+     pip install pillow numpy
+     ```
+4. **Code Editor (Tùy chọn):**
+   - Có thể sửa code trực tiếp trong Godot Editor, hoặc dùng **VS Code**: https://code.visualstudio.com/ kèm extension `godot-tools`.
+
+### 6.2. Tải source về & chạy lần đầu
 ```powershell
-# 1. Tải source về
 git clone https://github.com/caotranthien/FantasyTyping.git
 cd FantasyTyping
-
-# 2. (Tùy chọn) Nếu cần chạy script cắt ảnh trong tools/
-pip install pillow numpy
 ```
-- Mở **Godot 4** → **Import** → chọn `project.godot` → đợi import `.godot/` → bấm **F5**.
-- Đồng bộ giữa 2 máy:
-  ```powershell
-  # Trước khi code
-  git pull
+- Mở **Godot 4** → bấm **Import** → chọn file `project.godot` trong thư mục `FantasyTyping` → bấm **Import & Edit**.
+- Chờ vài giây để Godot tự dựng lại thư mục cache `.godot/` → bấm **F5** để chạy game.
 
-  # Sau khi làm xong
-  git add -A
-  git commit -m "mo ta thay doi"
-  git push
-  ```
+### 6.3. Quy trình đồng bộ code giữa 2 máy
+```powershell
+# Trước khi bắt đầu làm việc
+git pull
+
+# Sau khi làm xong
+git add -A
+git commit -m "mo ta thay doi"
+git push
+```
+
+---
+
+## 7. Link quản trị Server / Cloud & Xử lý lỗi thường gặp
+
+### 7.1. Link các trang dịch vụ đang dùng
+- **GitHub Repository:** https://github.com/caotranthien/FantasyTyping
+- **Supabase Dashboard:** https://supabase.com/dashboard
+  - **Project URL:** `https://athyxpcnsvowvhatxmdx.supabase.co`
+  - **Publishable Key:** Đã gắn sẵn trong `scripts/player_profile.gd` (không cần nhập lại khi đổi máy; tuyệt đối **không** commit `service_role` key).
+  - **Mục cần nhớ trên Dashboard:**
+    - `Table Editor` → bảng `players` (xem/chỉnh dữ liệu người chơi, sau này thêm `player_items`, `auction_listings`).
+    - `Authentication` → `Providers` → `Google` (bật/tắt OAuth).
+- **Google Cloud Console (OAuth):** https://console.cloud.google.com/apis/credentials
+  - **Authorized redirect URIs:** `https://athyxpcnsvowvhatxmdx.supabase.co/auth/v1/callback`
+  - **Local callback trong game:** `http://127.0.0.1:8765/callback`
+  - *(Đã cấu hình trên cloud, đổi máy KHÔNG cần cấu hình lại trừ khi đổi Client ID / Secret).*
+
+### 7.2. Xử lý lỗi thường gặp khi mới chuyển máy
+- **Godot báo thiếu asset / ảnh chưa hiện:** Đợi thanh tiến trình import góc dưới bên phải chạy xong (lần đầu mở sau khi `git clone` Godot sẽ tự tái tạo `.godot/`).
+- **Bấm Đăng nhập Google bị Windows Firewall hỏi quyền:** Chọn **Allow access** (chỉ cho phép *Private networks*) để game mở cổng local `127.0.0.1:8765` nhận token đăng nhập trả về.
+- **Chạy `python` báo không tìm thấy lệnh:** Chưa tích `Add python.exe to PATH` khi cài Python (hoặc dùng `py -m pip install pillow numpy` / `py tools/process_assets.py`).
+- **Tạo/chỉnh đường dẫn trong `tools/*.py`:** Một số script cắt ảnh có biến `SRC_DIR` trỏ tới thư mục `Downloads` của máy cũ — nhớ sửa lại `SRC_DIR` cho đúng thư mục ảnh trên máy mới trước khi chạy.
+- **Không cần tạo lại database trên máy mới:** Vì game kết nối thẳng tới Supabase online nên chỉ cần có mạng là đăng nhập, BXH và lưu cloud hoạt động ngay.
