@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/pixel_keyboard.gd" id="1_pk"]
+
+[node name="PixelKeyboard" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_top = 430.0
+offset_right = 360.0
+offset_bottom = 640.0
+script = ExtResource("1_pk")

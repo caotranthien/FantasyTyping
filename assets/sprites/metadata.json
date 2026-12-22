@@ -1,0 +1,20 @@
+{
+  "mage_idle": 4,
+  "mage_attack": 6,
+  "staff_tiers": 5,
+  "ember_idle": 4,
+  "slime_idle": 4,
+  "slime_attack": 7,
+  "slime_die": 6,
+  "goblin_idle": 4,
+  "goblin_attack": 7,
+  "goblin_die": 6,
+  "skeleton_idle": 4,
+  "skeleton_attack": 6,
+  "skeleton_die": 6,
+  "boss_idle": 6,
+  "boss_attack": 8,
+  "boss_die": 10,
+  "fireball_fly": 4,
+  "fireball_explode": 6
+}

@@ -1,0 +1,20 @@
+{
+  "easy": [
+    "FIRE", "ZAP", "ICE", "BOLT", "AXE", "ORB", "HEX", "ASH",
+    "RUN", "HIT", "CUT", "BOW", "GEM", "FOE", "IMP", "BAT",
+    "ORC", "FOG", "SUN", "RAY", "ARC", "WAX", "OWL", "RAT",
+    "MUD", "WEB", "SKY", "GEM", "KEY", "WAR", "HIT", "DMG"
+  ],
+  "medium": [
+    "FLAME", "FROST", "SPARK", "SWORD", "MAGIC", "GHOST", "SLIME",
+    "SPELL", "BLAST", "SHIELD", "DEMON", "ROGUE", "TITAN", "STORM",
+    "VENOM", "CURSE", "BLADE", "ARROW", "TORCH", "EMBER", "RUNE",
+    "LIGHT", "CHARM", "DRAKE", "FAIRY", "GOLEM", "LANCE", "MANIC"
+  ],
+  "hard": [
+    "THUNDER", "PHANTOM", "METEOR", "PALADIN", "WARLOCK", "INFERNO",
+    "GLACIER", "VAMPIRE", "DRAGON", "ECLIPSE", "TEMPEST", "ARCANE",
+    "BLIZZARD", "SORCERY", "SPECTER", "ALCHEMY", "GRIMOIRE", "PHOENIX",
+    "SUNFIRE", "DARKNESS", "CHIMERA", "CRUSADE"
+  ]
+}

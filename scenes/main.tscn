@@ -1,0 +1,116 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" path="res://scripts/arena_view.gd" id="2_arena"]
+[ext_resource type="PackedScene" path="res://scenes/pixel_keyboard.tscn" id="3_kb"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hud"]
+bg_color = Color(0.08, 0.06, 0.12, 0.94)
+border_width_bottom = 2
+border_color = Color(0.42, 0.31, 0.21, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_modal"]
+bg_color = Color(0.11, 0.08, 0.16, 0.96)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.84, 0.65, 0.24, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+content_margin_left = 14.0
+content_margin_top = 14.0
+content_margin_right = 14.0
+content_margin_bottom = 14.0
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 360.0
+offset_bottom = 640.0
+script = ExtResource("1_main")
+
+[node name="ArenaView" type="Node2D" parent="."]
+script = ExtResource("2_arena")
+
+[node name="EnemiesContainer" type="Node2D" parent="."]
+
+[node name="ProjectilesContainer" type="Node2D" parent="."]
+
+[node name="TopHUD" type="Panel" parent="."]
+layout_mode = 0
+offset_right = 360.0
+offset_bottom = 36.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_hud")
+
+[node name="HBox" type="HBoxContainer" parent="TopHUD"]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 352.0
+offset_bottom = 32.0
+
+[node name="HPLabel" type="Label" parent="TopHUD/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.32, 0.36, 1)
+theme_override_font_sizes/font_size = 13
+text = "♥♥♥♥♥"
+vertical_alignment = 1
+
+[node name="WaveLabel" type="Label" parent="TopHUD/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
+theme_override_font_sizes/font_size = 13
+text = "WAVE 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="TopHUD/HBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9, 0.87, 0.94, 1)
+theme_override_font_sizes/font_size = 12
+text = "0G  x0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="PixelKeyboard" parent="." instance=ExtResource("3_kb")]
+layout_mode = 0
+offset_top = 430.0
+offset_right = 360.0
+offset_bottom = 640.0
+
+[node name="ModalLayer" type="ColorRect" parent="."]
+visible = false
+layout_mode = 0
+offset_right = 360.0
+offset_bottom = 640.0
+color = Color(0, 0, 0, 0.65)
+
+[node name="ModalBox" type="PanelContainer" parent="ModalLayer"]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 150.0
+offset_right = 324.0
+offset_bottom = 440.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_modal")
+
+[node name="VBox" type="VBoxContainer" parent="ModalLayer/ModalBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TitleLabel" type="Label" parent="ModalLayer/ModalBox/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.29, 1)
+theme_override_font_sizes/font_size = 18
+text = "WAVE 1 CLEAR!"
+horizontal_alignment = 1
+
+[node name="BodyContainer" type="VBoxContainer" parent="ModalLayer/ModalBox/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1

@@ -1,0 +1,316 @@
+extends Control
+
+signal key_pressed(letter: String)
+signal clear_pressed()
+signal ult_pressed()
+
+const ROWS: Array = [
+	"QWERTYUIOP",
+	"ASDFGHJKL",
+	"ZXCVBNM"
+]
+
+const COLOR_WOOD_DARK := Color("#2a1a12")
+const COLOR_WOOD_TRIM := Color("#6e4b30")
+const COLOR_WOOD_INNER := Color("#3d281b")
+const COLOR_BRASS := Color("#d9a441")
+const COLOR_BRASS_HI := Color("#ffe596")
+
+const COLOR_KEY_BG := Color("#342e40")
+const COLOR_KEY_BORDER := Color("#635775")
+const COLOR_KEY_BOTTOM := Color("#1b1624")
+const COLOR_KEY_FLASH := Color("#f2b338")
+const COLOR_KEY_FLASH_BORDER := Color("#fff3bd")
+
+var _buttons: Dictionary = {}
+var _flash_timers: Dictionary = {}
+var _normal_style: StyleBoxFlat
+var _hover_style: StyleBoxFlat
+var _flash_style: StyleBoxFlat
+var _back_style: StyleBoxFlat
+var _back_hover_style: StyleBoxFlat
+var _ult_idle_style: StyleBoxFlat
+var _ult_ready_style: StyleBoxFlat
+
+var _preview_label: Label
+var _ult_fill: ColorRect
+var _ult_button: Button
+var _ult_ready: bool = false
+var _ult_charge: float = 0.0
+var _pulse_time: float = 0.0
+
+
+func _ready() -> void:
+	_build_styles()
+	_build_ui()
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	_pulse_time += delta
+	if _ult_ready and _ult_button:
+		var glow: float = 0.9 + 0.1 * sin(_pulse_time * 8.0)
+		_ult_button.modulate = Color(glow, glow, 0.92, 1.0)
+	elif _ult_button:
+		_ult_button.modulate = Color(1, 1, 1, 1)
+
+	if _flash_timers.is_empty():
+		return
+	var finished: Array = []
+	for key in _flash_timers.keys():
+		_flash_timers[key] = float(_flash_timers[key]) - delta
+		if float(_flash_timers[key]) <= 0.0:
+			finished.append(key)
+	for key in finished:
+		_flash_timers.erase(key)
+		if _buttons.has(key):
+			var btn: Button = _buttons[key]
+			var style: StyleBoxFlat = _back_style if str(key) == "BACK" else _normal_style
+			btn.add_theme_stylebox_override("normal", style)
+			btn.add_theme_color_override("font_color", Color("#f8f3e8"))
+
+
+func _build_styles() -> void:
+	_normal_style = StyleBoxFlat.new()
+	_normal_style.bg_color = COLOR_KEY_BG
+	_normal_style.border_color = COLOR_KEY_BORDER
+	_normal_style.set_border_width_all(2)
+	_normal_style.border_width_bottom = 5
+	_normal_style.set_corner_radius_all(4)
+	_normal_style.shadow_color = Color(0, 0, 0, 0.45)
+	_normal_style.shadow_size = 2
+	_normal_style.shadow_offset = Vector2(0, 1)
+
+	_hover_style = _normal_style.duplicate()
+	_hover_style.bg_color = Color("#463d57")
+	_hover_style.border_color = Color("#917f5e")
+
+	_flash_style = StyleBoxFlat.new()
+	_flash_style.bg_color = COLOR_KEY_FLASH
+	_flash_style.border_color = COLOR_KEY_FLASH_BORDER
+	_flash_style.set_border_width_all(2)
+	_flash_style.border_width_bottom = 2
+	_flash_style.set_corner_radius_all(4)
+
+	_back_style = StyleBoxFlat.new()
+	_back_style.bg_color = Color("#572433")
+	_back_style.border_color = Color("#96495f")
+	_back_style.set_border_width_all(2)
+	_back_style.border_width_bottom = 5
+	_back_style.set_corner_radius_all(4)
+
+	_back_hover_style = _back_style.duplicate()
+	_back_hover_style.bg_color = Color("#703043")
+
+	_ult_idle_style = StyleBoxFlat.new()
+	_ult_idle_style.bg_color = Color(0.12, 0.09, 0.16, 0.0)
+	_ult_idle_style.border_color = Color("#6e5a3e")
+	_ult_idle_style.set_border_width_all(2)
+	_ult_idle_style.set_corner_radius_all(4)
+
+	_ult_ready_style = StyleBoxFlat.new()
+	_ult_ready_style.bg_color = Color("#e09924")
+	_ult_ready_style.border_color = Color("#fff2b2")
+	_ult_ready_style.set_border_width_all(2)
+	_ult_ready_style.border_width_bottom = 4
+	_ult_ready_style.set_corner_radius_all(4)
+
+
+func _build_ui() -> void:
+	# Rich wooden fantasy keyboard frame with carved bevel
+	var bg: Panel = Panel.new()
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var bg_style: StyleBoxFlat = StyleBoxFlat.new()
+	bg_style.bg_color = COLOR_WOOD_DARK
+	bg_style.border_color = COLOR_WOOD_TRIM
+	bg_style.set_border_width_all(4)
+	bg_style.border_width_top = 5
+	bg.add_theme_stylebox_override("panel", bg_style)
+	add_child(bg)
+
+	# Recessed stone keybed panel
+	var bed: Panel = Panel.new()
+	bed.position = Vector2(5, 6)
+	bed.size = Vector2(350, 198)
+	var bed_style: StyleBoxFlat = StyleBoxFlat.new()
+	bed_style.bg_color = Color("#1d1624")
+	bed_style.border_color = COLOR_WOOD_INNER
+	bed_style.set_border_width_all(2)
+	bed_style.set_corner_radius_all(3)
+	bed.add_theme_stylebox_override("panel", bed_style)
+	add_child(bed)
+
+	# Brass corner rivets (4 corners)
+	var rivets: Array = [Vector2(4, 4), Vector2(348, 4), Vector2(4, 198), Vector2(348, 198)]
+	for rv in rivets:
+		var rp: Vector2 = rv
+		var brass: ColorRect = ColorRect.new()
+		brass.color = COLOR_BRASS
+		brass.position = rp
+		brass.size = Vector2(8, 8)
+		add_child(brass)
+		var glint: ColorRect = ColorRect.new()
+		glint.color = COLOR_BRASS_HI
+		glint.position = rp + Vector2(1, 1)
+		glint.size = Vector2(3, 3)
+		add_child(glint)
+
+	var main_vbox: VBoxContainer = VBoxContainer.new()
+	main_vbox.position = Vector2(10, 10)
+	main_vbox.size = Vector2(340, 190)
+	main_vbox.add_theme_constant_override("separation", 6)
+	add_child(main_vbox)
+
+	# Typing preview strip + integrated ULT charge bar button
+	var strip: HBoxContainer = HBoxContainer.new()
+	strip.custom_minimum_size = Vector2(0, 31)
+	strip.add_theme_constant_override("separation", 6)
+	main_vbox.add_child(strip)
+
+	var preview_panel: PanelContainer = PanelContainer.new()
+	preview_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var pv_style: StyleBoxFlat = StyleBoxFlat.new()
+	pv_style.bg_color = Color("#100b17")
+	pv_style.border_color = Color("#8f6d3f")
+	pv_style.set_border_width_all(2)
+	pv_style.set_corner_radius_all(4)
+	pv_style.content_margin_left = 10
+	pv_style.content_margin_right = 10
+	preview_panel.add_theme_stylebox_override("panel", pv_style)
+	strip.add_child(preview_panel)
+
+	_preview_label = Label.new()
+	_preview_label.text = "_"
+	_preview_label.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_preview_label.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_preview_label.add_theme_font_size_override("font_size", 16)
+	_preview_label.add_theme_color_override("font_color", Color("#ffd54a"))
+	preview_panel.add_child(_preview_label)
+
+	# ULT progress button wrapper
+	var ult_wrap: Control = Control.new()
+	ult_wrap.custom_minimum_size = Vector2(92, 31)
+	strip.add_child(ult_wrap)
+
+	var ult_bg: ColorRect = ColorRect.new()
+	ult_bg.color = Color("#241a2b")
+	ult_bg.position = Vector2(0, 0)
+	ult_bg.size = Vector2(92, 31)
+	ult_wrap.add_child(ult_bg)
+
+	_ult_fill = ColorRect.new()
+	_ult_fill.color = Color("#d98b1e")
+	_ult_fill.position = Vector2(2, 2)
+	_ult_fill.size = Vector2(0, 27)
+	ult_wrap.add_child(_ult_fill)
+
+	_ult_button = Button.new()
+	_ult_button.text = "ULT 0%"
+	_ult_button.position = Vector2(0, 0)
+	_ult_button.size = Vector2(92, 31)
+	_ult_button.focus_mode = Control.FOCUS_NONE
+	_ult_button.add_theme_font_size_override("font_size", 11)
+	_ult_button.add_theme_stylebox_override("normal", _ult_idle_style)
+	_ult_button.add_theme_stylebox_override("hover", _ult_idle_style)
+	_ult_button.add_theme_stylebox_override("pressed", _flash_style)
+	_ult_button.add_theme_color_override("font_color", Color("#ebe0f5"))
+	_ult_button.button_down.connect(_on_ult_button_down)
+	ult_wrap.add_child(_ult_button)
+
+	# Key rows
+	var rows_vbox: VBoxContainer = VBoxContainer.new()
+	rows_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows_vbox.add_theme_constant_override("separation", 5)
+	main_vbox.add_child(rows_vbox)
+
+	for row_idx in range(ROWS.size()):
+		var row_str: String = str(ROWS[row_idx])
+		var hbox: HBoxContainer = HBoxContainer.new()
+		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		hbox.add_theme_constant_override("separation", 3)
+		hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		rows_vbox.add_child(hbox)
+
+		var key_w: float = 31.0 if row_idx == 0 else 33.0
+		for i in range(row_str.length()):
+			var letter: String = row_str[i]
+			var btn: Button = _create_key_button(letter, key_w, _normal_style, _hover_style)
+			btn.button_down.connect(_on_letter_down.bind(letter))
+			hbox.add_child(btn)
+			_buttons[letter] = btn
+
+		if row_idx == 2:
+			var back_btn: Button = _create_key_button("⌫", 54.0, _back_style, _back_hover_style)
+			back_btn.button_down.connect(_on_clear_down)
+			hbox.add_child(back_btn)
+			_buttons["BACK"] = back_btn
+
+
+func _create_key_button(label_text: String, min_w: float, style: StyleBoxFlat, hover_st: StyleBoxFlat) -> Button:
+	var btn: Button = Button.new()
+	btn.text = label_text
+	btn.custom_minimum_size = Vector2(min_w, 40)
+	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.add_theme_font_size_override("font_size", 15)
+	btn.add_theme_color_override("font_color", Color("#f8f3e8"))
+	btn.add_theme_color_override("font_hover_color", Color("#fff2b2"))
+	btn.add_theme_color_override("font_pressed_color", Color("#211406"))
+	btn.add_theme_stylebox_override("normal", style)
+	btn.add_theme_stylebox_override("hover", hover_st)
+	btn.add_theme_stylebox_override("pressed", _flash_style)
+	btn.add_theme_stylebox_override("focus", style)
+	return btn
+
+
+func _on_letter_down(letter: String) -> void:
+	highlight_key(letter)
+	emit_signal("key_pressed", letter)
+
+
+func _on_clear_down() -> void:
+	highlight_key("BACK")
+	emit_signal("clear_pressed")
+
+
+func _on_ult_button_down() -> void:
+	if _ult_ready:
+		emit_signal("ult_pressed")
+
+
+func highlight_key(key: String) -> void:
+	var k: String = key.to_upper()
+	if not _buttons.has(k):
+		return
+	var btn: Button = _buttons[k]
+	btn.add_theme_stylebox_override("normal", _flash_style)
+	btn.add_theme_color_override("font_color", Color("#1e1206"))
+	_flash_timers[k] = 0.12
+
+
+func set_preview_text(typed: String, has_error: bool = false) -> void:
+	if typed.is_empty():
+		_preview_label.text = "_"
+	else:
+		_preview_label.text = typed + "_"
+	_preview_label.add_theme_color_override(
+		"font_color",
+		Color("#ff5c5c") if has_error else Color("#ffd54a")
+	)
+
+
+func set_ult_charge(charge_percent: float) -> void:
+	_ult_charge = clampf(charge_percent, 0.0, 100.0)
+	_ult_ready = _ult_charge >= 100.0
+	if _ult_fill:
+		_ult_fill.size.x = 88.0 * (_ult_charge / 100.0)
+	if _ult_ready:
+		_ult_button.text = "★ ULT ★"
+		_ult_button.add_theme_stylebox_override("normal", _ult_ready_style)
+		_ult_button.add_theme_stylebox_override("hover", _ult_ready_style)
+		_ult_button.add_theme_color_override("font_color", Color("#1f1306"))
+	else:
+		_ult_button.text = "ULT %d%%" % int(_ult_charge)
+		_ult_button.add_theme_stylebox_override("normal", _ult_idle_style)
+		_ult_button.add_theme_stylebox_override("hover", _ult_idle_style)
+		_ult_button.add_theme_color_override("font_color", Color("#ebe0f5"))
