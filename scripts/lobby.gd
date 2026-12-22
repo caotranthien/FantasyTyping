@@ -94,6 +94,7 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	randomize()
+	AudioManager.play_bgm("lobby")
 	_build_background()
 	_build_top_bar()
 	_build_home_tab()
@@ -438,9 +439,6 @@ func _build_home_tab() -> void:
 	_play_btn.clip_text = true
 	_play_btn.focus_mode = Control.FOCUS_NONE
 	_play_btn.add_theme_font_size_override("font_size", 20)
-	if ResourceLoader.exists("res://assets/fonts/Lora-Bold.ttf"):
-		var serif_font: FontFile = load("res://assets/fonts/Lora-Bold.ttf")
-		_play_btn.add_theme_font_override("font", serif_font)
 	_play_btn.add_theme_color_override("font_color", Color("#5c2406"))
 	_play_btn.add_theme_color_override("font_hover_color", Color("#3a1402"))
 	_play_btn.add_theme_constant_override("outline_size", 0)
@@ -762,11 +760,17 @@ func _build_shop_tab() -> void:
 
 
 func _build_bottom_nav() -> void:
+	var nav_root: Control = Control.new()
+	nav_root.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	nav_root.offset_top = -74.0
+	nav_root.offset_bottom = 0.0
+	add_child(nav_root)
+
 	var trim: ColorRect = ColorRect.new()
 	trim.color = Color("#d9a441")
-	trim.position = Vector2(0, 566)
+	trim.position = Vector2(0, 0)
 	trim.size = Vector2(360, 2)
-	add_child(trim)
+	nav_root.add_child(trim)
 
 	var slot_w: float = 72.0
 	var wood_tex: Texture2D = _load_tex(UI_DIR + "exact_tab_slot_wood.png")
@@ -778,25 +782,25 @@ func _build_bottom_nav() -> void:
 		slot_rect.texture = wood_tex
 		slot_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		slot_rect.stretch_mode = TextureRect.STRETCH_SCALE
-		slot_rect.position = Vector2(x0, 568.0)
+		slot_rect.position = Vector2(x0, 2.0)
 		slot_rect.size = Vector2(slot_w, 72.0)
-		add_child(slot_rect)
+		nav_root.add_child(slot_rect)
 		_tab_glows[k] = slot_rect
 
 		var ic: TextureButton = TextureButton.new()
 		ic.texture_normal = _load_tex(UI_DIR + str(TAB_ICON_FILES[k]))
 		ic.ignore_texture_size = true
 		ic.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		ic.position = Vector2(x0 + 15.0, 571.0)
+		ic.position = Vector2(x0 + 15.0, 5.0)
 		ic.size = Vector2(42.0, 42.0)
 		ic.focus_mode = Control.FOCUS_NONE
 		ic.pressed.connect(func(): _switch_tab(k))
-		add_child(ic)
+		nav_root.add_child(ic)
 		_tab_icons[k] = ic
 
 		var lbl: Label = Label.new()
 		lbl.text = PlayerProfile.tr_text("tab_" + k)
-		lbl.position = Vector2(x0, 615.0)
+		lbl.position = Vector2(x0, 49.0)
 		lbl.size = Vector2(slot_w, 22.0)
 		lbl.clip_text = true
 		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -805,7 +809,7 @@ func _build_bottom_nav() -> void:
 		lbl.add_theme_color_override("font_color", Color("#fff6d9"))
 		lbl.add_theme_color_override("font_outline_color", Color("#000000"))
 		lbl.add_theme_constant_override("outline_size", 5)
-		add_child(lbl)
+		nav_root.add_child(lbl)
 		_tab_labels[k] = lbl
 
 

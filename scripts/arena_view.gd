@@ -198,14 +198,18 @@ func _draw() -> void:
 		var a_glow: float = clampf(_cast_flash / 0.22, 0.0, 1.0)
 		draw_rect(Rect2(80, 304, 24, 24), Color(1.0, 0.72, 0.2, 0.45 * a_glow))
 
+	var ui_font: Font = load("res://assets/fonts/BeVietnamPro-Bold.ttf") as Font
+	if ui_font == null:
+		ui_font = ThemeDB.fallback_font
+
 	# Travel banner when walking between waves
 	if _traveling:
 		var dot_count: int = int(fmod(_time * 5.0, 4.0))
 		var dots: String = ""
 		for _i in range(dot_count):
 			dots += "."
-		var f: Font = ThemeDB.fallback_font
-		draw_string(f, Vector2(105, 192), "ADVANCING" + dots, HORIZONTAL_ALIGNMENT_CENTER, 150, 15, Color("#ffe082"))
+		draw_string_outline(ui_font, Vector2(105, 192), "ADVANCING" + dots, HORIZONTAL_ALIGNMENT_CENTER, 150, 15, 3, Color(0.08, 0.05, 0.12, 0.9))
+		draw_string(ui_font, Vector2(105, 192), "ADVANCING" + dots, HORIZONTAL_ALIGNMENT_CENTER, 150, 15, Color("#ffe082"))
 
 	# Chain lightning lines
 	for line in _lightning_lines:
@@ -215,11 +219,11 @@ func _draw() -> void:
 		draw_line(line["from"], line["to"], Color(1, 1, 1, a), 1.2)
 
 	# Floating combat popups
-	var font: Font = ThemeDB.fallback_font
 	for pop in _popups:
 		var alpha: float = clampf(float(pop["timer"]) / 0.85, 0.0, 1.0)
 		var c: Color = pop["color"]
-		draw_string(font, pop["pos"], str(pop["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(c.r, c.g, c.b, alpha))
+		draw_string_outline(ui_font, pop["pos"], str(pop["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, 13, 3, Color(0.08, 0.05, 0.12, alpha))
+		draw_string(ui_font, pop["pos"], str(pop["text"]), HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(c.r, c.g, c.b, alpha))
 
 	# Subtle biome transition flash
 	if _fade_alpha > 0.0:

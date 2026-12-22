@@ -75,7 +75,7 @@ var _skills: Dictionary = {
 
 func _ready() -> void:
 	randomize()
-	_base_arena_pos = _arena.position
+	_apply_responsive_layout()
 	_load_words()
 
 	_keyboard.key_pressed.connect(_on_key_input)
@@ -83,7 +83,29 @@ func _ready() -> void:
 	_keyboard.ult_pressed.connect(_on_ult_activate)
 
 	_style_modal_box()
+	AudioManager.play_bgm("combat")
 	_start_new_run()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and is_node_ready():
+		_apply_responsive_layout()
+
+
+func _apply_responsive_layout() -> void:
+	var vh: float = maxf(640.0, get_viewport_rect().size.y)
+	var kb_h: float = 210.0
+	var kb_y: float = vh - kb_h
+	_keyboard.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_keyboard.position = Vector2(0.0, kb_y)
+	_keyboard.size = Vector2(360.0, kb_h)
+
+	var arena_space: float = kb_y - 36.0
+	var arena_y: float = 36.0 + maxf(0.0, (arena_space - 394.0) * 0.5) - 36.0
+	_base_arena_pos = Vector2(0.0, arena_y)
+	_arena.position = _base_arena_pos
+	_enemies_container.position = _base_arena_pos
+	_projectiles_container.position = _base_arena_pos
 
 
 func _load_words() -> void:
@@ -239,11 +261,13 @@ func _spawn_enemy(is_boss: bool, slot_idx: int) -> void:
 	enemy.attacked_hero.connect(_on_enemy_attacked_hero)
 
 	if is_boss:
+		AudioManager.play_bgm("boss")
 		var boss_hp: int = 3 + int(_wave / 3)
 		var atk_int: float = maxf(4.6, 7.6 - float(_wave) * 0.2)
 		enemy.setup("boss", _pick_word(true), atk_int, boss_hp, 60 + _wave * 15, BOSS_SLOT, slot_idx)
 		_arena.add_popup(Vector2(186, 200), "BOSS!", Color("#ff4757"))
 	else:
+		AudioManager.play_bgm("combat")
 		var types: Array = ["slime", "goblin", "skeleton"]
 		var etype: String = str(types[randi() % types.size()])
 		var base_int: float = maxf(3.8, 7.4 - float(_wave) * 0.28)

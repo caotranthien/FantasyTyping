@@ -35,6 +35,7 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
+	AudioManager.play_bgm("lobby")
 	_selected_class = PlayerProfile.hero_class if not PlayerProfile.hero_class.is_empty() else "mage"
 	_build_background()
 	_build_login_view()
