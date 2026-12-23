@@ -187,3 +187,44 @@ git push
 - **Chạy `python` báo không tìm thấy lệnh:** Chưa tích `Add python.exe to PATH` khi cài Python (hoặc dùng `py -m pip install pillow numpy` / `py tools/process_assets.py`).
 - **Tạo/chỉnh đường dẫn trong `tools/*.py`:** Một số script cắt ảnh có biến `SRC_DIR` trỏ tới thư mục `Downloads` của máy cũ — nhớ sửa lại `SRC_DIR` cho đúng thư mục ảnh trên máy mới trước khi chạy.
 - **Không cần tạo lại database trên máy mới:** Vì game kết nối thẳng tới Supabase online nên chỉ cần có mạng là đăng nhập, BXH và lưu cloud hoạt động ngay.
+
+---
+
+## 8. Hướng dẫn Build Android APK gọn nhẹ (KHÔNG cần Android Studio)
+
+Tiết kiệm ~10 GB ổ cứng — chỉ cần **OpenJDK 17** (~180 MB) + **Android Command-line Tools** (~150 MB):
+
+1. **Cài OpenJDK 17 (Temurin 17 LTS):**
+   - Tải `.msi` tại: https://adoptium.net/temurin/releases/?version=17&os=windows&arch=x64
+   - Hoặc cài nhanh bằng 1 dòng PowerShell:
+     ```powershell
+     winget install EclipseAdoptium.Temurin.17.JDK
+     ```
+2. **Tải riêng Android Command-line Tools:**
+   - Vào https://developer.android.com/studio#command-line-tools-only → tải bản Windows `.zip`.
+   - Giải nén vào đúng đường dẫn: `C:\Android\cmdline-tools\latest\` *(bên trong có `bin\sdkmanager.bat`)*.
+3. **Tải đúng 3 gói Android tối thiểu** *(chạy PowerShell, gõ `y` chấp nhận license)*:
+   ```powershell
+   C:\Android\cmdline-tools\latest\bin\sdkmanager.bat --sdk_root=C:\Android "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+   ```
+4. **Tạo `debug.keystore` (1 lần duy nhất):**
+   ```powershell
+   keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+   ```
+5. **Khai báo trong Godot 4 & Xuất APK:**
+   - **Editor → Manage Export Templates → Download and Install**.
+   - **Editor → Editor Settings → Export → Android**:
+     - `Java SDK Path`: `C:\Program Files\Eclipse Adoptium\jdk-17...`
+     - `Android SDK Path`: `C:\Android`
+     - `Debug Keystore`: trỏ tới file `debug.keystore`
+   - **Project → Export → Add... → Android**:
+     - Package Name: `com.munjo.fantasytyping` · App Name: `Fantasy Typing`
+     - Launcher Icon (`192×192`): `res://assets/icon.png`
+     - Permissions: tích **`Internet`**, **`Access Network State`**, **`Vibrate`**
+   - Bấm **Export Project...** → lưu thành `FantasyTyping.apk` *(không commit file `.apk` lên Git)*.
+
+---
+
+## 9. Cập nhật Database Quan Hệ v2 (`docs/supabase_schema_v2.sql`)
+- Đã chạy và nối API hoàn chỉnh với 4 bảng trên Supabase: `players`, `player_items` (UUID, `is_equipped`, `is_listed`), `player_runes`, và `auction_listings` (sẵn sàng cho Chợ Đấu Giá).
+- Toàn bộ nhật ký chi tiết ngày 23/12/2026 xem thêm tại `docs/CHANGES_LOG.md`.

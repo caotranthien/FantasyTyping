@@ -19,6 +19,7 @@ const BIOME_PATHS: Array = [
 ]
 
 var _bg_textures: Array = []
+var _aura_sprite: AnimatedSprite2D
 var _hero_sprite: AnimatedSprite2D
 var _weapon_sprite: Sprite2D
 var _pet_sprite: AnimatedSprite2D
@@ -56,27 +57,38 @@ func _build_hero_layers() -> void:
 		_pet_sprite.play("idle")
 	add_child(_pet_sprite)
 
-	# Active Hero Class Sprite (animated frame-by-frame)
-	var cls_id: String = PlayerProfile.hero_class
+	# Pixel Aura beneath Hero feet (Tier 2 Frost, Tier 3 Fire, Tier 4-5 Holy)
+	var aura_tier: int = PlayerProfile.get_aura_tier()
+	if aura_tier >= 2:
+		_aura_sprite = AnimatedSprite2D.new()
+		var aura_path: String = "res://assets/sprites/vfx/aura_t2_frost.png"
+		if aura_tier == 3:
+			aura_path = "res://assets/sprites/vfx/aura_t3_fire.png"
+		elif aura_tier >= 4:
+			aura_path = "res://assets/sprites/vfx/aura_t4_holy.png"
+		var asf: SpriteFrames = SpriteFrames.new()
+		SpriteHelper.add_strip_anim(asf, "loop", aura_path, 64, 8.0, true)
+		_aura_sprite.sprite_frames = asf
+		_aura_sprite.position = Vector2(66.0, 354.0)
+		_aura_sprite.scale = Vector2(1.0, 1.0)
+		if asf.has_animation("loop") and asf.get_frame_count("loop") > 0:
+			_aura_sprite.play("loop")
+		add_child(_aura_sprite)
+
+	# Active Hero Class Sprite (baked weapon tier animation when available)
 	_hero_sprite = AnimatedSprite2D.new()
-	var hero_sf: SpriteFrames = SpriteFrames.new()
-	SpriteHelper.add_strip_anim(hero_sf, "idle", "res://assets/sprites/heroes/%s_idle.png" % cls_id, 64, 7.5, true)
-	SpriteHelper.add_strip_anim(hero_sf, "attack", "res://assets/sprites/heroes/%s_attack.png" % cls_id, 64, 15.0, false)
-	_hero_sprite.sprite_frames = hero_sf
 	_hero_sprite.position = Vector2(66.0, 338.0)
 	_hero_sprite.scale = Vector2(1.05, 1.05)
 	_hero_sprite.animation_finished.connect(_on_hero_anim_finished)
-	if hero_sf.has_animation("idle") and hero_sf.get_frame_count("idle") > 0:
-		_hero_sprite.play("idle")
 	add_child(_hero_sprite)
 
-	# Equipped Weapon Layer (shown for all 5 classes)
+	# Fallback Equipped Weapon Layer (hidden when hero holds baked weapon)
 	_weapon_sprite = Sprite2D.new()
 	_weapon_sprite.position = Vector2(88.0, 334.0)
 	_weapon_sprite.scale = Vector2(0.76, 0.76)
-	_weapon_sprite.visible = true
-	set_weapon_tier(PlayerProfile.weapon_tier)
+	_weapon_sprite.visible = false
 	add_child(_weapon_sprite)
+	set_weapon_tier(PlayerProfile.weapon_tier)
 
 
 func _on_hero_anim_finished() -> void:
@@ -85,16 +97,32 @@ func _on_hero_anim_finished() -> void:
 
 
 func _weapon_prefix() -> String:
-	if PlayerProfile.hero_class == "mage" or PlayerProfile.hero_class == "necromancer":
-		return "staff"
-	return "sword"
+	return PlayerProfile.get_weapon_prefix()
 
 
 func set_weapon_tier(tier: int) -> void:
 	_weapon_tier = clampi(tier, 1, 5)
-	var path: String = "res://assets/sprites/weapons/%s_t%d.png" % [_weapon_prefix(), _weapon_tier]
-	if _weapon_sprite and ResourceLoader.exists(path):
-		_weapon_sprite.texture = load(path)
+	var cls_id: String = PlayerProfile.hero_class
+	var t_idle: String = "res://assets/sprites/heroes/%s_t%d_idle.png" % [cls_id, _weapon_tier]
+	var t_atk: String = "res://assets/sprites/heroes/%s_t%d_attack.png" % [cls_id, _weapon_tier]
+	var has_baked: bool = ResourceLoader.exists(t_idle)
+	if _hero_sprite:
+		var hero_sf: SpriteFrames = SpriteFrames.new()
+		if has_baked:
+			SpriteHelper.add_strip_anim(hero_sf, "idle", t_idle, 72, 7.5, true)
+			SpriteHelper.add_strip_anim(hero_sf, "attack", t_atk, 72, 15.0, false)
+		else:
+			SpriteHelper.add_strip_anim(hero_sf, "idle", "res://assets/sprites/heroes/%s_idle.png" % cls_id, 64, 7.5, true)
+			SpriteHelper.add_strip_anim(hero_sf, "attack", "res://assets/sprites/heroes/%s_attack.png" % cls_id, 64, 15.0, false)
+		_hero_sprite.sprite_frames = hero_sf
+		if hero_sf.has_animation("idle") and hero_sf.get_frame_count("idle") > 0:
+			_hero_sprite.play("idle")
+	if _weapon_sprite:
+		_weapon_sprite.visible = not has_baked
+		if not has_baked:
+			var path: String = "res://assets/sprites/weapons/%s_t%d.png" % [_weapon_prefix(), _weapon_tier]
+			if ResourceLoader.exists(path):
+				_weapon_sprite.texture = load(path)
 
 
 func set_traveling(active: bool) -> void:

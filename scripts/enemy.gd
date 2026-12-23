@@ -161,6 +161,25 @@ func setup(type: String, word_str: String, atk_interval: float, hp_val: int, rew
 func set_word(word_str: String) -> void:
 	word = word_str.to_upper()
 	typed_count = 0
+	_word_age = 0.0
+	if _banner_panel:
+		_banner_panel.modulate.a = 1.0
+	_refresh_banner()
+
+
+var is_rift_boss: bool = false
+var rift_curse: String = ""
+var _word_age: float = 0.0
+
+
+func set_rift_curse(curse: String) -> void:
+	is_rift_boss = true
+	rift_curse = curse
+	_word_age = 0.0
+	if curse == "speed":
+		attack_interval = maxf(2.4, attack_interval * 0.65)
+	if _sprite:
+		_sprite.modulate = Color(1.15, 0.82, 1.28, 1.0)
 	_refresh_banner()
 
 
@@ -290,10 +309,23 @@ func _process(delta: float) -> void:
 
 	var y_off: float = -82.0 if enemy_type == "boss" else -48.0
 	_banner_panel.position = Vector2(-_banner_panel.size.x * 0.5, y_off)
+	if rift_curse == "phantom":
+		_word_age += delta
+		if _word_age > 1.5:
+			_banner_panel.modulate.a = maxf(0.05, 1.0 - (_word_age - 1.5) * 1.4)
+		else:
+			_banner_panel.modulate.a = 1.0
 	_pointer_label.visible = is_targeted
 	_pointer_label.position = Vector2(-8.0, y_off - 14.0 + sin(_anim_time * 10.0) * 2.0)
 
 	queue_redraw()
+
+
+func _reverse_str(s: String) -> String:
+	var out: String = ""
+	for i in range(s.length() - 1, -1, -1):
+		out += s[i]
+	return out
 
 
 func _refresh_banner() -> void:
@@ -301,10 +333,18 @@ func _refresh_banner() -> void:
 		return
 	var done_part: String = word.substr(0, typed_count)
 	var rest_part: String = word.substr(typed_count)
-	if done_part.length() > 0:
-		_banner_label.text = "[center][b][color=#ffd54a]%s[/color][color=#ffffff]%s[/color][/b][/center]" % [done_part, rest_part]
+	if rift_curse == "mirror":
+		var rev_rest: String = _reverse_str(rest_part)
+		var rev_done: String = _reverse_str(done_part)
+		if done_part.length() > 0:
+			_banner_label.text = "[center][b][color=#d9a6ff]%s[/color][color=#ffd54a]%s[/color][/b][/center]" % [rev_rest, rev_done]
+		else:
+			_banner_label.text = "[center][b][color=#d9a6ff]%s[/color][/b][/center]" % rev_rest
 	else:
-		_banner_label.text = "[center][b][color=#ffffff]%s[/color][/b][/center]" % rest_part
+		if done_part.length() > 0:
+			_banner_label.text = "[center][b][color=#ffd54a]%s[/color][color=#ffffff]%s[/color][/b][/center]" % [done_part, rest_part]
+		else:
+			_banner_label.text = "[center][b][color=#ffffff]%s[/color][/b][/center]" % rest_part
 	_banner_panel.add_theme_stylebox_override(
 		"panel",
 		_banner_target_style if is_targeted else _banner_normal_style

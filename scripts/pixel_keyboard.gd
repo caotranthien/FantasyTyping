@@ -23,6 +23,7 @@ const COLOR_KEY_FLASH := Color("#f2b338")
 const COLOR_KEY_FLASH_BORDER := Color("#fff3bd")
 
 var _buttons: Dictionary = {}
+var _rune_styles: Dictionary = {}
 var _flash_timers: Dictionary = {}
 var _normal_style: StyleBoxFlat
 var _hover_style: StyleBoxFlat
@@ -65,7 +66,11 @@ func _process(delta: float) -> void:
 		_flash_timers.erase(key)
 		if _buttons.has(key):
 			var btn: Button = _buttons[key]
-			var style: StyleBoxFlat = _back_style if str(key) == "BACK" else _normal_style
+			var style: StyleBoxFlat = _normal_style
+			if str(key) == "BACK":
+				style = _back_style
+			elif _rune_styles.has(key):
+				style = _rune_styles[key]
 			btn.add_theme_stylebox_override("normal", style)
 			btn.add_theme_color_override("font_color", Color("#f8f3e8"))
 
@@ -156,14 +161,14 @@ func _build_ui() -> void:
 		add_child(glint)
 
 	var main_vbox: VBoxContainer = VBoxContainer.new()
-	main_vbox.position = Vector2(10, 10)
-	main_vbox.size = Vector2(340, 190)
-	main_vbox.add_theme_constant_override("separation", 6)
+	main_vbox.position = Vector2(5, 8)
+	main_vbox.size = Vector2(350, 194)
+	main_vbox.add_theme_constant_override("separation", 5)
 	add_child(main_vbox)
 
 	# Typing preview strip + integrated ULT charge bar button
 	var strip: HBoxContainer = HBoxContainer.new()
-	strip.custom_minimum_size = Vector2(0, 31)
+	strip.custom_minimum_size = Vector2(0, 28)
 	strip.add_theme_constant_override("separation", 6)
 	main_vbox.add_child(strip)
 
@@ -217,7 +222,7 @@ func _build_ui() -> void:
 	_ult_button.button_down.connect(_on_ult_button_down)
 	ult_wrap.add_child(_ult_button)
 
-	# Key rows
+	# Key rows (bigger, easier-to-tap keys; no backspace button)
 	var rows_vbox: VBoxContainer = VBoxContainer.new()
 	rows_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rows_vbox.add_theme_constant_override("separation", 5)
@@ -227,32 +232,53 @@ func _build_ui() -> void:
 		var row_str: String = str(ROWS[row_idx])
 		var hbox: HBoxContainer = HBoxContainer.new()
 		hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-		hbox.add_theme_constant_override("separation", 3)
+		hbox.add_theme_constant_override("separation", 2)
 		hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rows_vbox.add_child(hbox)
 
-		var key_w: float = 31.0 if row_idx == 0 else 33.0
+		var key_w: float = 33.0
+		if row_idx == 1:
+			key_w = 36.0
+		elif row_idx == 2:
+			key_w = 44.0
 		for i in range(row_str.length()):
 			var letter: String = row_str[i]
-			var btn: Button = _create_key_button(letter, key_w, _normal_style, _hover_style)
+			var k_norm: StyleBoxFlat = _normal_style
+			var k_hov: StyleBoxFlat = _hover_style
+			var rune_id: String = ""
+			if PlayerProfile.equipped_runes.has(letter):
+				rune_id = str(PlayerProfile.equipped_runes[letter])
+				var rdata: Dictionary = PlayerProfile.RUNE_DATA.get(rune_id, PlayerProfile.RUNE_DATA["fire"])
+				k_norm = _normal_style.duplicate()
+				k_norm.bg_color = Color(str(rdata["bg"]))
+				k_norm.border_color = Color(str(rdata["border"]))
+				k_hov = k_norm.duplicate()
+				k_hov.bg_color = k_norm.bg_color.lightened(0.18)
+				_rune_styles[letter] = k_norm
+			var btn: Button = _create_key_button(letter, key_w, k_norm, k_hov)
+			if not rune_id.is_empty():
+				var r_path: String = "res://assets/sprites/runes/rune_%s.png" % rune_id
+				if ResourceLoader.exists(r_path):
+					var ric: TextureRect = TextureRect.new()
+					ric.texture = load(r_path)
+					ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					ric.position = Vector2(key_w - 13.0, 2.0)
+					ric.size = Vector2(11.0, 11.0)
+					ric.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					btn.add_child(ric)
 			btn.button_down.connect(_on_letter_down.bind(letter))
 			hbox.add_child(btn)
 			_buttons[letter] = btn
-
-		if row_idx == 2:
-			var back_btn: Button = _create_key_button("⌫", 54.0, _back_style, _back_hover_style)
-			back_btn.button_down.connect(_on_clear_down)
-			hbox.add_child(back_btn)
-			_buttons["BACK"] = back_btn
 
 
 func _create_key_button(label_text: String, min_w: float, style: StyleBoxFlat, hover_st: StyleBoxFlat) -> Button:
 	var btn: Button = Button.new()
 	btn.text = label_text
-	btn.custom_minimum_size = Vector2(min_w, 40)
+	btn.custom_minimum_size = Vector2(min_w, 46)
 	btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.add_theme_font_size_override("font_size", 15)
+	btn.add_theme_font_size_override("font_size", 17)
 	btn.add_theme_color_override("font_color", Color("#f8f3e8"))
 	btn.add_theme_color_override("font_hover_color", Color("#fff2b2"))
 	btn.add_theme_color_override("font_pressed_color", Color("#211406"))
@@ -264,12 +290,12 @@ func _create_key_button(label_text: String, min_w: float, style: StyleBoxFlat, h
 
 
 func _on_letter_down(letter: String) -> void:
+	Input.vibrate_handheld(18)
 	highlight_key(letter)
 	emit_signal("key_pressed", letter)
 
 
 func _on_clear_down() -> void:
-	highlight_key("BACK")
 	emit_signal("clear_pressed")
 
 

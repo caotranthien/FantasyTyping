@@ -44,3 +44,41 @@
 ### Lưu ý khi push & pull trên máy công ty
 - Không nên commit file `FantasyTyping.apk` và `FantasyTyping.apk.idsig` lên Git (file build nặng).
 - Khi pull về máy công ty, mở Godot Editor để tự reimport các asset mới (`icon.png`, `munjo_logo.png`, `assets/audio/bgm/*.mp3`, `BeVietnamPro-Bold.ttf`).
+
+---
+
+## Phiên làm việc: 23/12/2026 (Máy công ty)
+
+### 1. Bộ Asset mới & Tách ảnh tự động
+- **Intro MunJo mới (`assets/munjo_logo.png`):** Xóa sạch dấu sao Gemini, thay logo MunJo Studios sắc nét (`1024×1024`).
+- **Nút Chiến Đấu song ngữ (`exact_battle_btn_vi.png`, `exact_battle_btn_en.png`):** Tách từ 1 ảnh chung, gắn `TextureButton` tự đổi theo ngôn ngữ `VI/EN`.
+- **Bộ khung UI Pixel-art (`ui_section_ribbon.png`, `ui_stat_tile_frame.png`, `ui_info_box_frame.png`):** Áp dụng đồng bộ cho biển tiêu đề 4 tab, tab Tướng, tab Túi, Lò rèn, Popup chi tiết và màn Game Over.
+- **Gói B (`tools/process_goi_b.py` → 109 PNG):**
+  - `75` icon trang phục riêng 5 hệ (`assets/sprites/gear/{cls}_{helmet,armor,boots}_t1..t5.png`), `10` phụ kiện (`ring_t1..t5`, `amulet_t1..t5`).
+  - `15` icon vũ khí 3 hệ còn thiếu (`dagger_t1..t5`, `bow_t1..t5`, `scythe_t1..t5`).
+  - `6` viên Rune (`assets/sprites/runes/rune_*.png`) + `3` hào quang pixel động (`aura_t2_frost`, `aura_t3_fire`, `aura_t4_holy`).
+- **Gói A (`tools/process_goi_a.py` → 50 strip `72×72`):**
+  - Cắt đủ `25` bộ nhân vật cầm thẳng vũ khí (`5 hệ × 5 bậc`, 4 frame `idle` + 6 frame `attack`) bằng thuật toán đường cắt uốn lượn `min_seam_x`; ẩn sprite vũ khí rời bay bên cạnh.
+- **Bộ VFX Skill & Rune (`tools/process_vfx_skills.py` → 17 strip):**
+  - Skill nổ riêng 5 hệ (`vfx_skill_*`), hiệu ứng 5 Rune (`vfx_rune_*`), hào quang cường hóa (`vfx_enhance_*`), vệt chém (`vfx_slash_*`).
+- **Xóa dấu sao Gemini** trên toàn bộ 5 nền map chiến đấu (`bg_0..4`), nền Sảnh (`exact_bg_courtyard.png`) và nền Start (`bg_title_screen.png`).
+- **3 Rương Shop (`chest_common/epic/mythic.png`) + Vòng Quay Gem 8 ô tròn (`shop_gem_wheel.png`) + Kim quay Ruby (`shop_wheel_pointer.png`).**
+
+### 2. Nâng cấp Gameplay, UI & Cân bằng
+- **Sửa lỗi hiển thị:** Khắc phục mất 5 icon tab đáy (`_switch_tab` tọa độ cục bộ), bỏ vạch vàng ngang phía trên thanh tab, căn giữa lại Header (tên, CP, vàng, gem), ô Chương, và 9-patch trong tab Tướng.
+- **Khóa hệ nhân vật:** Bỏ nút `ĐỔI HỆ / TẠO LẠI` (muốn chơi hệ khác cần tạo tài khoản mới).
+- **Bàn phím Pixel (`scripts/pixel_keyboard.gd`):** Bỏ nút xóa `⌫`, tăng kích thước phím (`33/36/44 × 46px`, chữ `17px`), thêm rung phản hồi `Input.vibrate_handheld(18)`, tự tô màu phím & gắn icon khi có Rune đang gắn.
+- **Lực Chiến (CP) & Cấu trúc 10 Ải / Chương (`scripts/main.gd`):**
+  - CP tăng trực tiếp sát thương mỗi từ (`1 + CP/450`), tỷ lệ Chí mạng `x2` (tối đa `35%`), thưởng `+HP` và tốc độ sạc ULT.
+  - Mỗi Chương gồm **10 Ải** (Mini-Boss Ải 5, Boss Chương Ải 10); hạ Boss Ải 10 tự mở khóa Chương tiếp theo (`unlocked_chapter`, không cho nhảy cóc).
+- **Ải Đặc Biệt (Khe Nứt Cổ Ngữ) & 5 Rune cố định (`scripts/main.gd`, `scripts/enemy.gd`):**
+  - Gỡ drop Rune khỏi quái thường; mỗi tài khoản có mốc ẩn `(secret_rift_biome, secret_rift_wave)` + tỷ lệ `2.5%` khi `Combo ≥ 15`.
+  - Boss Ải Đặc Biệt có 1 trong 5 cơ chế ngẫu nhiên: `mirror` (đảo ngược từ), `phantom` (ẩn chữ sau 1.5s), `nomiss` (gõ sai phản đòn), `speed` (tốc độ `1.5×`), `summon` (triệu hồi quái).
+  - 5 Rune cố định phím (`A/E/S/I/O`) có tỷ lệ kích hoạt riêng và hiệu ứng VFX pixel thật.
+- **Hệ thống Level (`1→100`), Kho đồ lưới 4 cột & Shop 3 Rương + Vòng Quay Gem:**
+  - Mốc mặc đồ theo Level (`T1: Lv.1, T2: Lv.20, T3: Lv.40, T4: Lv.65, T5: Lv.85`), bấm đồ xem chi tiết để **Trang bị / Tháo / Bán** (T4/T5 bán nhận cả Vàng & Kim Cương).
+  - Shop chọn 3 loại Rương (`30/80/180 GEM`); khi thiếu Gem mới hiện popup mở **Vòng Quay Gem xoay thật** (tối đa 3 lượt/ngày, tỷ lệ giảm dần `34% → 0.5%`).
+
+### 3. Database Quan Hệ Supabase (`docs/supabase_schema_v2.sql`)
+- Tách chuẩn hóa thành 4 bảng có khóa ngoại & index: `players`, `player_items`, `player_runes`, `auction_listings`.
+- Nối hoàn chỉnh REST API `fetch_cloud_inventory`, `cloud_add_item`, `cloud_equip_item`, `cloud_unequip_slot`, `cloud_delete_item`, `fetch_cloud_runes`, `cloud_upsert_rune` trong `scripts/player_profile.gd`.

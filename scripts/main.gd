@@ -1,5 +1,6 @@
 extends Control
 
+const SpriteHelper := preload("res://scripts/sprite_helper.gd")
 const ENEMY_SCENE := preload("res://scenes/enemy.tscn")
 const PROJECTILE_SCRIPT := preload("res://scripts/spell_projectile.gd")
 const UI_DIR := "res://assets/sprites/ui/"
@@ -125,7 +126,8 @@ func _start_new_run() -> void:
 		child.queue_free()
 
 	var cd: Dictionary = PlayerProfile.get_class_data()
-	_max_hp = int(cd["hp"])
+	var cp: int = PlayerProfile.get_combat_power()
+	_max_hp = int(cd["hp"]) + mini(3, int(cp / 600))
 	_hp = _max_hp
 	_wave = 1
 	_gold = 0
@@ -149,12 +151,19 @@ func _start_new_run() -> void:
 
 func _start_wave(wave_num: int) -> void:
 	_wave = wave_num
-	_enemies_to_spawn = 4 + wave_num * 2
-	_boss_pending = (wave_num % 3 == 0)
+	var stage_in_ch: int = ((wave_num - 1) % 10) + 1
+	var ch_num: int = PlayerProfile.selected_biome + int((wave_num - 1) / 10) + 1
+	_enemies_to_spawn = 4 + stage_in_ch
+	_boss_pending = (stage_in_ch == 5 or stage_in_ch == 10)
 	_spawn_timer = 0.25
 	_state = State.PLAYING
 	_update_hud()
-	_arena.add_popup(Vector2(120, 145), "WAVE %d" % _wave, Color("#ffd54a"))
+	var tag: String = "CHƯƠNG %d • ẢI %d/10" % [ch_num, stage_in_ch]
+	if stage_in_ch == 5:
+		tag = "MINI-BOSS • ẢI 5/10"
+	elif stage_in_ch == 10:
+		tag = "BOSS CHƯƠNG %d!" % ch_num
+	_arena.add_popup(Vector2(95, 145), tag, Color("#ffd54a"))
 
 
 func _process(delta: float) -> void:
@@ -172,9 +181,15 @@ func _process(delta: float) -> void:
 		_travel_timer += delta
 		if _travel_timer >= 0.65 and not _biome_switched:
 			_biome_switched = true
-			var next_biome: int = _wave % 5
-			_arena.set_biome(next_biome)
-			_arena.add_popup(Vector2(120, 130), _arena.get_biome_name(next_biome), Color("#80f0ff"))
+			if _wave % 10 == 0:
+				var next_ch: int = mini(4, PlayerProfile.selected_biome + int(_wave / 10))
+				if next_ch > PlayerProfile.unlocked_chapter:
+					PlayerProfile.unlocked_chapter = next_ch
+					PlayerProfile.selected_biome = next_ch
+					PlayerProfile.save_profile()
+					_arena.add_popup(Vector2(85, 108), "★ MỞ CHƯƠNG %d! ★" % (next_ch + 1), Color("#ffd859"))
+				_arena.set_biome(next_ch)
+				_arena.add_popup(Vector2(110, 130), _arena.get_biome_name(next_ch), Color("#80f0ff"))
 		if _travel_timer >= 1.35:
 			_arena.set_traveling(false)
 			_start_wave(_wave + 1)
@@ -201,7 +216,15 @@ func _process(delta: float) -> void:
 				_spawn_timer = maxf(0.32, 0.75 - float(_wave) * 0.04)
 	else:
 		if _get_living_enemy_count() == 0 and _pending_enemies.is_empty():
-			_open_skill_select()
+			if _in_secret_rift:
+				_in_secret_rift = false
+				_grant_secret_rift_reward()
+				_open_skill_select()
+			elif _should_trigger_secret_rift():
+				PlayerProfile.roll_next_secret_rift()
+				_open_secret_rift_prompt()
+			else:
+				_open_skill_select()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -260,23 +283,28 @@ func _spawn_enemy(is_boss: bool, slot_idx: int) -> void:
 	_enemies_container.add_child(enemy)
 	enemy.attacked_hero.connect(_on_enemy_attacked_hero)
 
+	var stage_in_ch: int = ((_wave - 1) % 10) + 1
+	var ch_idx: int = PlayerProfile.selected_biome + int((_wave - 1) / 10)
 	if is_boss:
 		AudioManager.play_bgm("boss")
-		var boss_hp: int = 3 + int(_wave / 3)
-		var atk_int: float = maxf(4.6, 7.6 - float(_wave) * 0.2)
-		enemy.setup("boss", _pick_word(true), atk_int, boss_hp, 60 + _wave * 15, BOSS_SLOT, slot_idx)
-		_arena.add_popup(Vector2(186, 200), "BOSS!", Color("#ff4757"))
+		var is_final: bool = (stage_in_ch == 10)
+		var boss_hp: int = (7 + ch_idx * 3) if is_final else (4 + ch_idx * 2)
+		var atk_int: float = maxf(4.4, 7.6 - float(ch_idx) * 0.45 - float(stage_in_ch) * 0.08)
+		var b_gold: int = (120 + ch_idx * 40) if is_final else (65 + ch_idx * 25)
+		enemy.setup("boss", _pick_word(true), atk_int, boss_hp, b_gold, BOSS_SLOT, slot_idx)
+		_arena.add_popup(Vector2(170, 200), "BOSS CHƯƠNG!" if is_final else "MINI-BOSS!", Color("#ff4757"))
 	else:
 		AudioManager.play_bgm("combat")
 		var types: Array = ["slime", "goblin", "skeleton"]
 		var etype: String = str(types[randi() % types.size()])
-		var base_int: float = maxf(3.8, 7.4 - float(_wave) * 0.28)
+		var base_int: float = maxf(3.6, 7.4 - float(ch_idx) * 0.35 - float(stage_in_ch) * 0.12)
 		if etype == "goblin":
 			base_int -= 0.7
 		elif etype == "skeleton":
 			base_int += 0.5
+		var mob_hp: int = 1 + int(ch_idx / 2)
 		var slot_vec: Vector2 = FORMATION_SLOTS[slot_idx]
-		enemy.setup(etype, _pick_word(false), base_int, 1, 10 + _wave * 2, slot_vec, slot_idx)
+		enemy.setup(etype, _pick_word(false), base_int, mob_hp, 12 + ch_idx * 6 + stage_in_ch * 2, slot_vec, slot_idx)
 
 
 func _get_active_enemies() -> Array:
@@ -309,6 +337,7 @@ func _on_key_input(letter: String) -> void:
 
 	var expected: String = _target_enemy.next_expected_letter()
 	if letter == expected:
+		_trigger_equipped_rune(letter, _target_enemy)
 		var done: bool = _target_enemy.advance_letter()
 		# Echo Rune passive: auto-complete last letter on chance
 		if not done and int(_skills["autofin"]) > 0 and _target_enemy.typed_count == _target_enemy.word.length() - 1:
@@ -337,11 +366,128 @@ func _find_target_for_letter(letter: String) -> Node2D:
 	return best
 
 
+var _in_secret_rift: bool = false
+var _rift_curse_active: String = ""
+
+
+func _should_trigger_secret_rift() -> bool:
+	PlayerProfile.ensure_secret_rift()
+	var cur_biome: int = posmod(PlayerProfile.selected_biome + _wave - 1, 5)
+	if cur_biome == PlayerProfile.secret_rift_biome and _wave >= PlayerProfile.secret_rift_wave:
+		return true
+	if _combo >= 15 and randf() < 0.025:
+		return true
+	return false
+
+
+func _open_secret_rift_prompt() -> void:
+	_state = State.SKILL_SELECT
+	_screen_shake = 6.0
+	_modal_layer.visible = true
+	_clear_modal_body()
+	var en: bool = (PlayerProfile.language == "en")
+
+	_modal_title.visible = true
+	_modal_title.text = "ARCANE RIFT OPENED!" if en else "KHE NỨT CỔ NGỮ!"
+	_modal_title.add_theme_font_size_override("font_size", 18)
+	_modal_title.add_theme_color_override("font_color", Color("#d98cff"))
+	_modal_title.add_theme_color_override("font_outline_color", Color("#170824"))
+	_modal_title.add_theme_constant_override("outline_size", 4)
+
+	var desc: Label = Label.new()
+	desc.text = (
+		"A hidden Rift Boss appeared!\nDefeat it to claim a rare Rune!"
+		if en else
+		"Một Ải Đặc Biệt bí ẩn vừa mở ra!\nHạ Boss Ải Đặc Biệt để nhận Rune cực hiếm!"
+	)
+	desc.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 12)
+	desc.add_theme_color_override("font_color", Color("#f2ebf7"))
+	_modal_body.add_child(desc)
+
+	var enter_btn: Button = _make_tex_btn("ENTER RIFT" if en else "BƯỚC VÀO ẢI ĐẶC BIỆT", "btn_purple.png", Color("#fae8ff"), 44.0, 12)
+	enter_btn.pressed.connect(_start_secret_rift_boss)
+	_modal_body.add_child(enter_btn)
+
+	var skip_btn: Button = _make_tex_btn("SKIP" if en else "BỎ QUA", "btn_slate.png", Color("#d4cee0"), 36.0, 11)
+	skip_btn.pressed.connect(func():
+		_modal_layer.visible = false
+		_open_skill_select()
+	)
+	_modal_body.add_child(skip_btn)
+
+
+func _start_secret_rift_boss() -> void:
+	_modal_layer.visible = false
+	_in_secret_rift = true
+	_state = State.PLAYING
+	_enemies_to_spawn = 0
+	_boss_pending = false
+	_pending_enemies.clear()
+	_target_enemy = null
+	_keyboard.set_preview_text("")
+
+	var curses: Array = ["mirror", "phantom", "nomiss", "speed", "summon"]
+	_rift_curse_active = str(curses[randi() % curses.size()])
+	var curse_labels: Dictionary = {
+		"mirror": "ĐẢO NGƯỢC TỪ!",
+		"phantom": "ẨN CHỮ SƯƠNG MÙ!",
+		"nomiss": "GÕ SAI PHẢN ĐÒN!",
+		"speed": "BOSS SIÊU TỐC!",
+		"summon": "BOSS TRIỆU HỒI QUÁI!"
+	}
+
+	var boss: Node2D = ENEMY_SCENE.instantiate()
+	_enemies_container.add_child(boss)
+	boss.attacked_hero.connect(_on_enemy_attacked_hero)
+	var atk_int: float = maxf(4.2, 6.2 - float(_wave) * 0.15)
+	boss.setup("boss", _pick_word(true), atk_int, 6, 150, BOSS_SLOT, 0)
+	boss.set_rift_curse(_rift_curse_active)
+
+	if _rift_curse_active == "summon":
+		for _i in range(2):
+			var fs: int = _find_free_slot()
+			if fs != -1:
+				_spawn_enemy(false, fs)
+
+	AudioManager.play_bgm("boss")
+	_wave_label.text = "RIFT BOSS"
+	_arena.add_popup(Vector2(110, 130), str(curse_labels[_rift_curse_active]), Color("#d98cff"))
+
+
+func _grant_secret_rift_reward() -> void:
+	var missing: Array = []
+	for r in PlayerProfile.RUNE_ORDER:
+		if not PlayerProfile.owned_runes.has(str(r)):
+			missing.append(str(r))
+	if not missing.is_empty():
+		var new_rune: String = str(missing[randi() % missing.size()])
+		PlayerProfile.owned_runes.append(new_rune)
+		PlayerProfile.save_profile()
+		PlayerProfile.cloud_upsert_rune(new_rune, false)
+		var rinfo: Dictionary = PlayerProfile.RUNE_DATA.get(new_rune, {})
+		var rname: String = str(rinfo.get("name_en", new_rune)) if PlayerProfile.language == "en" else str(rinfo.get("name_vi", new_rune))
+		_arena.add_popup(Vector2(100, 140), "★ %s ★" % rname, Color(str(rinfo.get("border", "#ffd859"))))
+	else:
+		_gold += 250
+		PlayerProfile.gems += 60
+		PlayerProfile.save_profile()
+		_arena.add_popup(Vector2(105, 140), "+250G & +60 GEM!", Color("#ffd859"))
+	_update_hud()
+
+
 func _handle_miss(enemy: Node2D) -> void:
 	_combo = 0
 	if is_instance_valid(enemy):
 		enemy.shake_error()
-		_keyboard.set_preview_text(enemy.get_typed_prefix(), true)
+		if enemy.is_rift_boss and enemy.rift_curse == "nomiss":
+			_on_enemy_attacked_hero(enemy)
+			if _state == State.PLAYING:
+				enemy.set_word(_pick_word(true))
+				_keyboard.set_preview_text("", true)
+		else:
+			_keyboard.set_preview_text(enemy.get_typed_prefix(), true)
 	else:
 		_keyboard.set_preview_text("", true)
 	_update_hud()
@@ -356,7 +502,9 @@ func _complete_word_on(enemy: Node2D) -> void:
 	if _combo > _max_combo:
 		_max_combo = _combo
 
-	var ult_gain: float = 15.0 * (1.0 + 0.5 * float(_skills["ult"]))
+	var cp: int = PlayerProfile.get_combat_power()
+	var cp_ult_mult: float = 1.0 + minf(0.5, float(cp) / 3000.0)
+	var ult_gain: float = 15.0 * (1.0 + 0.5 * float(_skills["ult"])) * cp_ult_mult
 	_ult_charge = minf(100.0, _ult_charge + ult_gain)
 	_keyboard.set_ult_charge(_ult_charge)
 	_update_hud()
@@ -365,7 +513,14 @@ func _complete_word_on(enemy: Node2D) -> void:
 	_arena.trigger_cast()
 
 	var spell_col: Color = Color("#ff9436") if int(_skills["fire"]) > 0 else Color("#ffcf40")
-	var dmg: int = 2 if (enemy.enemy_type == "boss" and int(_skills["fire"]) > 0) else 1
+	var base_dmg: int = 1 + int(cp / 450)
+	if enemy.enemy_type == "boss" and int(_skills["fire"]) > 0:
+		base_dmg += 1
+	var crit_chance: float = minf(0.35, float(cp) * 0.00015)
+	var is_crit: bool = (randf() < crit_chance)
+	var dmg: int = base_dmg * 2 if is_crit else base_dmg
+	if is_crit:
+		_arena.add_popup(enemy.position - Vector2(60, 86), "CRIT x2!", Color("#ffd859"))
 	_spawn_projectile(HERO_STAFF_POS, enemy, spell_col, func(): _resolve_hit(enemy, dmg))
 
 	# Frost Aura passive slows all active enemies
@@ -397,10 +552,29 @@ func _spawn_projectile(start_pos: Vector2, target: Node2D, col: Color, on_hit: C
 	proj.setup(start_pos, target, col, on_hit)
 
 
+func _spawn_vfx(path: String, pos: Vector2, frame_w: int, fps: float = 14.0, sc: float = 1.15) -> void:
+	if not ResourceLoader.exists(path):
+		return
+	var vfx: AnimatedSprite2D = AnimatedSprite2D.new()
+	var sf: SpriteFrames = SpriteFrames.new()
+	SpriteHelper.add_strip_anim(sf, "play", path, frame_w, fps, false)
+	if not sf.has_animation("play") or sf.get_frame_count("play") == 0:
+		return
+	vfx.sprite_frames = sf
+	vfx.position = pos
+	vfx.scale = Vector2(sc, sc)
+	vfx.z_index = 25
+	vfx.animation_finished.connect(vfx.queue_free)
+	add_child(vfx)
+	vfx.play("play")
+
+
 func _resolve_hit(enemy: Node2D, dmg: int) -> void:
 	_pending_enemies.erase(enemy)
 	if not is_instance_valid(enemy) or enemy.is_dead():
 		return
+	var cls_vfx: String = "res://assets/sprites/vfx/vfx_skill_%s.png" % PlayerProfile.hero_class
+	_spawn_vfx(cls_vfx, enemy.position, 72, 15.0, 1.15)
 	var killed: bool = enemy.take_hit(dmg)
 	_screen_shake = 3.2 if enemy.enemy_type == "boss" else 1.8
 	if killed:
@@ -410,6 +584,46 @@ func _resolve_hit(enemy: Node2D, dmg: int) -> void:
 		# Boss survived hit -> assign a new hard word
 		enemy.set_word(_pick_word(true))
 		_arena.add_popup(enemy.position - Vector2(60, 58), "-%d HP" % dmg, Color("#ff6b6b"))
+		if enemy.is_rift_boss and enemy.rift_curse == "summon":
+			var fs: int = _find_free_slot()
+			if fs != -1:
+				_spawn_enemy(false, fs)
+				_arena.add_popup(enemy.position - Vector2(70, 82), "SUMMON!", Color("#d98cff"))
+
+
+func _trigger_equipped_rune(letter: String, enemy: Node2D) -> void:
+	if not PlayerProfile.equipped_runes.has(letter):
+		return
+	var rid: String = str(PlayerProfile.equipped_runes[letter])
+	var r_vfx: String = "res://assets/sprites/vfx/vfx_rune_%s.png" % rid
+	if rid == "fire":
+		if randf() < 0.22:
+			_spawn_vfx(r_vfx, enemy.position, 64, 14.0, 1.1)
+			_arena.add_popup(enemy.position - Vector2(60, 72), "FIRE +DMG!", Color("#ff6a2b"))
+	elif rid == "frost":
+		if randf() < 0.25:
+			_spawn_vfx(r_vfx, enemy.position, 64, 14.0, 1.1)
+			if enemy.has_method("apply_slow"):
+				enemy.apply_slow(1.5)
+			_arena.add_popup(enemy.position - Vector2(60, 72), "FROST SLOW!", Color("#5ce1ff"))
+	elif rid == "lightning":
+		if randf() < 0.25:
+			_spawn_vfx(r_vfx, enemy.position, 64, 14.0, 1.1)
+			_ult_charge = minf(100.0, _ult_charge + 6.0)
+			_keyboard.set_ult_charge(_ult_charge)
+			_arena.add_popup(HERO_POPUP_POS - Vector2(0, 18), "+6% ULT", Color("#ffe14d"))
+	elif rid == "poison":
+		if randf() < 0.22:
+			_spawn_vfx(r_vfx, enemy.position, 64, 14.0, 1.1)
+			_gold += 8
+			_update_hud()
+			_arena.add_popup(enemy.position - Vector2(60, 72), "+8G POISON", Color("#52e878"))
+	elif rid == "holy":
+		if _hp < _max_hp and randf() < 0.12:
+			_spawn_vfx(r_vfx, Vector2(66.0, 338.0), 64, 14.0, 1.1)
+			_hp = mini(_max_hp, _hp + 1)
+			_update_hud()
+			_arena.add_popup(HERO_POPUP_POS - Vector2(0, 18), "+1 ♥ HOLY", Color("#ffd866"))
 
 
 func _reward_kill(enemy: Node2D) -> void:
@@ -417,6 +631,11 @@ func _reward_kill(enemy: Node2D) -> void:
 	var gain: int = int(round(float(enemy.gold_reward) * mult))
 	_gold += gain
 	_arena.add_popup(enemy.position - Vector2(60, 32), "+%dG" % gain, Color("#ffd54a"))
+	var ch_idx: int = PlayerProfile.selected_biome + int((_wave - 1) / 10)
+	var exp_gain: int = (90 + ch_idx * 35) if enemy.enemy_type == "boss" else (18 + ch_idx * 8)
+	if PlayerProfile.add_exp(exp_gain):
+		PlayerProfile.save_profile()
+		_arena.add_popup(HERO_POPUP_POS - Vector2(0, 26), "★ LEVEL UP! Lv.%d ★" % PlayerProfile.hero_level, Color("#7de39f"))
 	_update_hud()
 
 
@@ -461,7 +680,9 @@ func _update_hud() -> void:
 	for i in range(_max_hp):
 		hearts += "♥" if i < _hp else "♡"
 	_hp_label.text = hearts
-	_wave_label.text = "WAVE %d" % _wave
+	var stage_in_ch: int = ((_wave - 1) % 10) + 1
+	var ch_num: int = PlayerProfile.selected_biome + int((_wave - 1) / 10) + 1
+	_wave_label.text = "C%d • %d/10" % [ch_num, stage_in_ch]
 	_stats_label.text = "%dG  x%d" % [_gold, _combo]
 	_stats_label.add_theme_color_override(
 		"font_color",
@@ -602,7 +823,7 @@ func _open_game_over() -> void:
 		b_rect.texture = banner_tex
 		b_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		b_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		b_rect.custom_minimum_size = Vector2(0, 86)
+		b_rect.custom_minimum_size = Vector2(0, 102)
 		_modal_body.add_child(b_rect)
 	else:
 		_modal_title.visible = true
@@ -612,36 +833,80 @@ func _open_game_over() -> void:
 		_modal_title.add_theme_color_override("font_outline_color", Color("#1b080a"))
 		_modal_title.add_theme_constant_override("outline_size", 5)
 
-	var stats_box: PanelContainer = PanelContainer.new()
-	var sb_stats: StyleBoxFlat = StyleBoxFlat.new()
-	sb_stats.bg_color = Color(0.06, 0.04, 0.10, 0.90)
-	sb_stats.border_color = Color("#7d6238")
-	sb_stats.set_border_width_all(2)
-	sb_stats.set_corner_radius_all(5)
-	sb_stats.content_margin_left = 12.0
-	sb_stats.content_margin_right = 12.0
-	sb_stats.content_margin_top = 10.0
-	sb_stats.content_margin_bottom = 10.0
-	stats_box.add_theme_stylebox_override("panel", sb_stats)
-	_modal_body.add_child(stats_box)
+	var en: bool = (PlayerProfile.language == "en")
+	var cd: Dictionary = PlayerProfile.get_class_data(PlayerProfile.hero_class)
 
-	var info: Label = Label.new()
-	info.text = "%s\nWave đạt: %d  (Kỷ lục: %d)\nCombo tối đa: x%d\nVàng nhận: +%d G" % [
-		PlayerProfile.hero_name,
-		_wave,
-		PlayerProfile.best_wave,
-		_max_combo,
-		_gold
+	# Hero Name Ribbon Plaque
+	var rib_wrap: PanelContainer = PanelContainer.new()
+	var sb_rib: StyleBoxTexture = StyleBoxTexture.new()
+	sb_rib.texture = _load_ui_tex("ui_section_ribbon.png")
+	sb_rib.texture_margin_left = 26.0
+	sb_rib.texture_margin_right = 26.0
+	sb_rib.texture_margin_top = 8.0
+	sb_rib.texture_margin_bottom = 8.0
+	sb_rib.content_margin_left = 18.0
+	sb_rib.content_margin_right = 18.0
+	sb_rib.content_margin_top = 4.0
+	sb_rib.content_margin_bottom = 4.0
+	rib_wrap.add_theme_stylebox_override("panel", sb_rib)
+	rib_wrap.custom_minimum_size = Vector2(0, 34)
+	_modal_body.add_child(rib_wrap)
+
+	var hero_lbl: Label = Label.new()
+	hero_lbl.text = "%s • %s" % [PlayerProfile.hero_name, str(cd["name"])]
+	hero_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	hero_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	hero_lbl.clip_text = true
+	hero_lbl.add_theme_font_size_override("font_size", 11)
+	hero_lbl.add_theme_color_override("font_color", Color("#ffd859"))
+	hero_lbl.add_theme_color_override("font_outline_color", Color("#170d06"))
+	hero_lbl.add_theme_constant_override("outline_size", 3)
+	rib_wrap.add_child(hero_lbl)
+
+	# 2x2 Pixel-Art Stat Tiles
+	var grid: GridContainer = GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	_modal_body.add_child(grid)
+
+	var stat_items: Array = [
+		[("Wave: %d" % _wave) if en else ("Wave đạt: %d" % _wave), Color("#80f0ff")],
+		[("Best: W%d" % PlayerProfile.best_wave) if en else ("Kỷ lục: W%d" % PlayerProfile.best_wave), Color("#ffd859")],
+		[("Combo: x%d" % _max_combo), Color("#e0b8ff")],
+		[("Gold: +%dG" % _gold) if en else ("Vàng: +%dG" % _gold), Color("#ffe082")]
 	]
-	info.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_font_size_override("font_size", 12)
-	info.add_theme_color_override("font_color", Color("#f2ebf7"))
-	stats_box.add_child(info)
+	for item in stat_items:
+		var arr_item: Array = item
+		var tile: PanelContainer = PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.custom_minimum_size = Vector2(0, 38)
+		var sb_tile: StyleBoxTexture = StyleBoxTexture.new()
+		sb_tile.texture = _load_ui_tex("ui_stat_tile_frame.png")
+		sb_tile.texture_margin_left = 10.0
+		sb_tile.texture_margin_right = 10.0
+		sb_tile.texture_margin_top = 8.0
+		sb_tile.texture_margin_bottom = 8.0
+		sb_tile.content_margin_left = 8.0
+		sb_tile.content_margin_right = 8.0
+		sb_tile.content_margin_top = 4.0
+		sb_tile.content_margin_bottom = 4.0
+		tile.add_theme_stylebox_override("panel", sb_tile)
+		grid.add_child(tile)
 
-	var retry: Button = _make_tex_btn("CHƠI LẠI", "btn_gold.png", Color("#fff9e6"), 46.0, 14)
+		var slbl: Label = Label.new()
+		slbl.text = str(arr_item[0])
+		slbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+		slbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+		slbl.clip_text = true
+		slbl.add_theme_font_size_override("font_size", 10)
+		slbl.add_theme_color_override("font_color", arr_item[1])
+		tile.add_child(slbl)
+
+	var retry: Button = _make_tex_btn("PLAY AGAIN" if en else "CHƠI LẠI", "btn_gold.png", Color("#fff9e6"), 44.0, 13)
 	retry.pressed.connect(_start_new_run)
 	_modal_body.add_child(retry)
 
-	var home: Button = _make_tex_btn("MÀN HÌNH CHÍNH", "btn_slate.png", Color("#f2ebf7"), 40.0, 12)
+	var home: Button = _make_tex_btn("MAIN LOBBY" if en else "MÀN HÌNH CHÍNH", "btn_slate.png", Color("#f2ebf7"), 38.0, 11)
 	home.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	_modal_body.add_child(home)

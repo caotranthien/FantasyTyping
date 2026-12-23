@@ -49,11 +49,14 @@ const CLASSES: Dictionary = {
 var account_name: String = ""
 var hero_name: String = ""
 var hero_class: String = "mage"
+var hero_level: int = 1
+var hero_exp: int = 0
 var weapon_level: int = 0
 var weapon_tier: int = 1
 var total_gold: int = 0
 var gems: int = 100
 var selected_biome: int = 0
+var unlocked_chapter: int = 0
 var best_wave: int = 0
 var max_combo: int = 0
 var is_guest: bool = true
@@ -62,6 +65,34 @@ var open_create_on_start: bool = false
 var checkin_claimed: bool = false
 var afk_claimed: bool = false
 var quest_claimed: bool = false
+var ad_spin_date: String = ""
+var ad_spin_count: int = 0
+
+const RUNE_ORDER: Array = ["fire", "frost", "lightning", "poison", "holy"]
+
+const RUNE_DATA: Dictionary = {
+	"fire": {"key": "A", "name_vi": "Rune Lửa (+DMG)", "name_en": "Fire Rune (+DMG)", "bg": "#6e2414", "border": "#ff6a2b"},
+	"frost": {"key": "E", "name_vi": "Rune Băng (+Chậm)", "name_en": "Frost Rune (+Slow)", "bg": "#154463", "border": "#5ce1ff"},
+	"lightning": {"key": "S", "name_vi": "Rune Sét (+ULT)", "name_en": "Volt Rune (+ULT)", "bg": "#4d4512", "border": "#ffe14d"},
+	"poison": {"key": "I", "name_vi": "Rune Độc (+Vàng)", "name_en": "Poison Rune (+Gold)", "bg": "#174d27", "border": "#52e878"},
+	"holy": {"key": "O", "name_vi": "Rune Thánh (+Hồi HP)", "name_en": "Holy Rune (+Heal)", "bg": "#5e4816", "border": "#ffd866"}
+}
+
+var equipped_gear: Dictionary = {
+	"helmet": 1,
+	"armor": 1,
+	"boots": 1,
+	"ring": 1,
+	"amulet": 1
+}
+
+const TIER_REQ_LEVELS: Array = [1, 20, 40, 65, 85]
+
+var inventory_items: Array = []
+var owned_runes: Array = []
+var equipped_runes: Dictionary = {}
+var secret_rift_biome: int = -1
+var secret_rift_wave: int = 0
 
 const I18N: Dictionary = {
 	"vi": {
@@ -195,8 +226,249 @@ func toggle_language() -> void:
 	save_profile()
 
 
+func get_weapon_prefix(cls_id: String = "") -> String:
+	var c: String = hero_class if cls_id.is_empty() else cls_id
+	if c == "mage":
+		return "staff"
+	elif c == "assassin":
+		return "dagger"
+	elif c == "ranger":
+		return "bow"
+	elif c == "necromancer":
+		return "scythe"
+	return "sword"
+
+
+func get_aura_tier() -> int:
+	var armor_t: int = int(equipped_gear.get("armor", 1))
+	return clampi(maxi(weapon_tier, armor_t), 1, 5)
+
+
+func ensure_secret_rift() -> void:
+	if secret_rift_biome < 0 or secret_rift_wave <= 0:
+		roll_next_secret_rift()
+
+
+func roll_next_secret_rift() -> void:
+	secret_rift_biome = randi_range(0, 4)
+	secret_rift_wave = randi_range(3, 8)
+	save_profile()
+
+
+func req_level_for_tier(tier: int) -> int:
+	var idx: int = clampi(tier - 1, 0, TIER_REQ_LEVELS.size() - 1)
+	return int(TIER_REQ_LEVELS[idx])
+
+
+func exp_to_next_level() -> int:
+	return 100 + (hero_level - 1) * 45
+
+
+func add_exp(amount: int) -> bool:
+	if hero_level >= 100:
+		return false
+	hero_exp += amount
+	var leveled: bool = false
+	while hero_level < 100 and hero_exp >= exp_to_next_level():
+		hero_exp -= exp_to_next_level()
+		hero_level += 1
+		leveled = true
+	return leveled
+
+
+func generate_gear_for_chest(chest_type: String) -> Dictionary:
+	var slots: Array = ["helmet", "armor", "boots", "ring", "amulet"]
+	var slot: String = str(slots[randi() % slots.size()])
+	var cls: String = "any"
+	if slot == "helmet" or slot == "armor" or slot == "boots":
+		cls = str(CLASS_ORDER[randi() % CLASS_ORDER.size()])
+	var roll: int = randi_range(1, 100)
+	var tier: int = 1
+	if chest_type == "common":
+		# 30 Gem: 55% T1, 35% T2, 10% T3
+		if roll > 90:
+			tier = 3
+		elif roll > 55:
+			tier = 2
+		else:
+			tier = 1
+	elif chest_type == "epic":
+		# 80 Gem: 45% T2, 40% T3, 15% T4
+		if roll > 85:
+			tier = 4
+		elif roll > 45:
+			tier = 3
+		else:
+			tier = 2
+	else:
+		# Mythic 180 Gem: 35% T3, 45% T4, 20% T5
+		if roll > 80:
+			tier = 5
+		elif roll > 35:
+			tier = 4
+		else:
+			tier = 3
+	return {
+		"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
+		"slot": slot,
+		"hero_class": cls,
+		"tier": tier,
+		"req_level": req_level_for_tier(tier),
+		"bonus_cp": tier * 45
+	}
+
+
+func generate_random_gear(max_tier: int = 5) -> Dictionary:
+	var slots: Array = ["helmet", "armor", "boots", "ring", "amulet"]
+	var slot: String = str(slots[randi() % slots.size()])
+	var cls: String = "any"
+	if slot == "helmet" or slot == "armor" or slot == "boots":
+		cls = str(CLASS_ORDER[randi() % CLASS_ORDER.size()])
+	var roll: int = randi_range(1, 100)
+	var tier: int = 1
+	if roll > 92:
+		tier = 5
+	elif roll > 78:
+		tier = 4
+	elif roll > 55:
+		tier = 3
+	elif roll > 25:
+		tier = 2
+	tier = clampi(tier, 1, clampi(max_tier, 1, 5))
+	return {
+		"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
+		"slot": slot,
+		"hero_class": cls,
+		"tier": tier,
+		"req_level": req_level_for_tier(tier),
+		"bonus_cp": tier * 45
+	}
+
+
+func can_equip_item(item: Dictionary) -> Dictionary:
+	var req_cls: String = str(item.get("hero_class", "any"))
+	var req_lv: int = int(item.get("req_level", 1))
+	if req_cls != "any" and req_cls != hero_class:
+		var cd: Dictionary = get_class_data(req_cls)
+		return {"ok": false, "reason": "Khác hệ (%s)" % str(cd["name"])}
+	if hero_level < req_lv:
+		return {"ok": false, "reason": "Cần Lv.%d" % req_lv}
+	return {"ok": true, "reason": ""}
+
+
+func equip_item(item_id: String) -> Dictionary:
+	var idx: int = -1
+	for i in range(inventory_items.size()):
+		var it: Dictionary = inventory_items[i]
+		if str(it.get("id", "")) == item_id:
+			idx = i
+			break
+	if idx == -1:
+		return {"ok": false, "reason": "Không tìm thấy"}
+	var item: Dictionary = inventory_items[idx]
+	var chk: Dictionary = can_equip_item(item)
+	if not bool(chk["ok"]):
+		return chk
+	var slot: String = str(item.get("slot", "armor"))
+	var old_tier: int = int(equipped_gear.get(slot, 1))
+	equipped_gear[slot] = clampi(int(item.get("tier", 1)), 1, 5)
+	inventory_items.remove_at(idx)
+	if old_tier > 1:
+		var old_cls: String = "any" if (slot == "ring" or slot == "amulet") else hero_class
+		inventory_items.append({
+			"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
+			"slot": slot,
+			"hero_class": old_cls,
+			"tier": old_tier,
+			"req_level": req_level_for_tier(old_tier),
+			"bonus_cp": old_tier * 45
+		})
+	save_profile()
+	cloud_equip_item(item_id, slot)
+	sync_to_cloud()
+	return {"ok": true, "reason": ""}
+
+
+func get_remaining_ad_spins() -> int:
+	var today: String = Time.get_date_string_from_system()
+	if ad_spin_date != today:
+		ad_spin_date = today
+		ad_spin_count = 0
+	return maxi(0, 3 - ad_spin_count)
+
+
+func consume_ad_spin() -> bool:
+	if get_remaining_ad_spins() <= 0:
+		return false
+	ad_spin_count += 1
+	save_profile()
+	return true
+
+
+func get_sell_value(tier: int) -> Dictionary:
+	var t: int = clampi(tier, 1, 5)
+	if t == 1:
+		return {"gold": 50, "gems": 0}
+	elif t == 2:
+		return {"gold": 120, "gems": 0}
+	elif t == 3:
+		return {"gold": 260, "gems": 0}
+	elif t == 4:
+		return {"gold": 500, "gems": 15}
+	return {"gold": 1000, "gems": 40}
+
+
+func get_rarity_name(tier: int, en_lang: bool = false) -> String:
+	var t: int = clampi(tier, 1, 5)
+	var names_vi: Array = ["Thường", "Hiếm", "Sử Thi", "Truyền Thuyết", "Thần Thoại"]
+	var names_en: Array = ["Common", "Rare", "Epic", "Legendary", "Mythic"]
+	return str(names_en[t - 1]) if en_lang else str(names_vi[t - 1])
+
+
+func unequip_slot(slot: String) -> bool:
+	if not equipped_gear.has(slot):
+		return false
+	var cur_tier: int = int(equipped_gear[slot])
+	if cur_tier <= 1:
+		return false
+	equipped_gear[slot] = 1
+	var cls_val: String = "any" if (slot == "ring" or slot == "amulet") else hero_class
+	var item: Dictionary = {
+		"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
+		"slot": slot,
+		"hero_class": cls_val,
+		"tier": cur_tier,
+		"req_level": req_level_for_tier(cur_tier),
+		"bonus_cp": cur_tier * 45
+	}
+	inventory_items.append(item)
+	save_profile()
+	cloud_unequip_slot(slot)
+	sync_to_cloud()
+	return true
+
+
+func sell_item(item_id: String) -> Dictionary:
+	for i in range(inventory_items.size()):
+		var it: Dictionary = inventory_items[i]
+		if str(it.get("id", "")) == item_id:
+			var t: int = int(it.get("tier", 1))
+			var val: Dictionary = get_sell_value(t)
+			inventory_items.remove_at(i)
+			total_gold += int(val["gold"])
+			gems += int(val["gems"])
+			save_profile()
+			cloud_delete_item(item_id)
+			sync_to_cloud()
+			return val
+	return {"gold": 0, "gems": 0}
+
+
 func get_combat_power() -> int:
-	return 100 + weapon_level * 85 + best_wave * 25
+	var gear_sum: int = 0
+	for k in equipped_gear.keys():
+		gear_sum += maxi(0, int(equipped_gear[k]) - 1) * 45
+	return 100 + (hero_level - 1) * 15 + weapon_level * 85 + best_wave * 25 + gear_sum
 
 
 func save_profile() -> void:
@@ -204,15 +476,26 @@ func save_profile() -> void:
 		"account_name": account_name,
 		"hero_name": hero_name,
 		"hero_class": hero_class,
+		"hero_level": hero_level,
+		"hero_exp": hero_exp,
 		"weapon_level": weapon_level,
 		"weapon_tier": weapon_tier,
 		"total_gold": total_gold,
 		"gems": gems,
 		"selected_biome": selected_biome,
+		"unlocked_chapter": unlocked_chapter,
 		"best_wave": best_wave,
 		"max_combo": max_combo,
 		"is_guest": is_guest,
-		"language": language
+		"language": language,
+		"equipped_gear": equipped_gear,
+		"inventory_items": inventory_items,
+		"owned_runes": owned_runes,
+		"equipped_runes": equipped_runes,
+		"secret_rift_biome": secret_rift_biome,
+		"secret_rift_wave": secret_rift_wave,
+		"ad_spin_date": ad_spin_date,
+		"ad_spin_count": ad_spin_count
 	}
 	var file: FileAccess = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if file:
@@ -230,15 +513,50 @@ func load_profile() -> void:
 		account_name = str(parsed.get("account_name", ""))
 		hero_name = str(parsed.get("hero_name", ""))
 		hero_class = str(parsed.get("hero_class", "mage"))
+		hero_level = clampi(int(parsed.get("hero_level", 1)), 1, 100)
+		hero_exp = maxi(0, int(parsed.get("hero_exp", 0)))
 		weapon_level = int(parsed.get("weapon_level", 0))
 		weapon_tier = int(parsed.get("weapon_tier", 1))
 		total_gold = int(parsed.get("total_gold", 0))
 		gems = int(parsed.get("gems", 100))
-		selected_biome = clampi(int(parsed.get("selected_biome", 0)), 0, 4)
+		unlocked_chapter = clampi(int(parsed.get("unlocked_chapter", 0)), 0, 4)
+		selected_biome = clampi(int(parsed.get("selected_biome", 0)), 0, unlocked_chapter)
 		best_wave = int(parsed.get("best_wave", 0))
 		max_combo = int(parsed.get("max_combo", 0))
 		is_guest = bool(parsed.get("is_guest", true))
 		language = str(parsed.get("language", "vi"))
+		var g_val = parsed.get("equipped_gear", null)
+		if typeof(g_val) == TYPE_DICTIONARY:
+			for k in equipped_gear.keys():
+				if g_val.has(k):
+					equipped_gear[k] = clampi(int(g_val[k]), 1, 5)
+		var inv_val = parsed.get("inventory_items", null)
+		if typeof(inv_val) == TYPE_ARRAY:
+			inventory_items = inv_val.duplicate(true)
+		else:
+			inventory_items = []
+		var or_val = parsed.get("owned_runes", null)
+		if typeof(or_val) == TYPE_ARRAY:
+			owned_runes = []
+			for rv in or_val:
+				var rs: String = str(rv)
+				if RUNE_DATA.has(rs) and not owned_runes.has(rs):
+					owned_runes.append(rs)
+		else:
+			owned_runes = []
+		var r_val = parsed.get("equipped_runes", null)
+		equipped_runes = {}
+		if typeof(r_val) == TYPE_DICTIONARY:
+			for k in r_val.keys():
+				var rid: String = str(r_val[k])
+				if owned_runes.has(rid) and RUNE_DATA.has(rid):
+					var fixed_k: String = str(RUNE_DATA[rid]["key"])
+					equipped_runes[fixed_k] = rid
+		secret_rift_biome = int(parsed.get("secret_rift_biome", -1))
+		secret_rift_wave = int(parsed.get("secret_rift_wave", 0))
+		ad_spin_date = str(parsed.get("ad_spin_date", ""))
+		ad_spin_count = clampi(int(parsed.get("ad_spin_count", 0)), 0, 3)
+		ensure_secret_rift()
 
 
 func _supabase_headers() -> PackedStringArray:
@@ -261,13 +579,20 @@ func _apply_player_row(row: Dictionary, clean_acc: String) -> void:
 	account_name = clean_acc
 	hero_name = str(row.get("hero_name", ""))
 	hero_class = str(row.get("hero_class", "mage"))
+	hero_level = clampi(int(row.get("hero_level", 1)), 1, 100)
+	hero_exp = maxi(0, int(row.get("hero_exp", 0)))
 	weapon_level = int(row.get("weapon_level", 0))
 	weapon_tier = int(row.get("weapon_tier", 1))
 	total_gold = int(row.get("total_gold", 0))
+	gems = int(row.get("gems", 100))
+	unlocked_chapter = clampi(int(row.get("unlocked_chapter", 0)), 0, 4)
+	selected_biome = clampi(selected_biome, 0, unlocked_chapter)
 	best_wave = int(row.get("best_wave", 0))
 	max_combo = int(row.get("max_combo", 0))
 	is_guest = false
 	save_profile()
+	fetch_cloud_inventory()
+	fetch_cloud_runes()
 
 
 func login_account(acc: String, pwd: String, callback: Callable) -> void:
@@ -508,9 +833,13 @@ func sync_to_cloud() -> void:
 	var payload: Dictionary = {
 		"hero_name": hero_name,
 		"hero_class": hero_class,
+		"hero_level": hero_level,
+		"hero_exp": hero_exp,
 		"weapon_level": weapon_level,
 		"weapon_tier": weapon_tier,
 		"total_gold": total_gold,
+		"gems": gems,
+		"unlocked_chapter": unlocked_chapter,
 		"best_wave": best_wave,
 		"max_combo": max_combo
 	}
@@ -519,6 +848,174 @@ func sync_to_cloud() -> void:
 		http.queue_free()
 	)
 	var err: int = http.request(url, _supabase_headers(), HTTPClient.METHOD_PATCH, JSON.stringify(payload))
+	if err != OK:
+		http.queue_free()
+
+
+func fetch_cloud_inventory() -> void:
+	if is_guest or account_name.is_empty():
+		return
+	var url: String = "%s/rest/v1/player_items?account_name=eq.%s&is_listed=eq.false&order=created_at.desc" % [SUPABASE_URL, account_name.uri_encode()]
+	var http: HTTPRequest = _spawn_http()
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray):
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
+			return
+		var parsed = JSON.parse_string(body.get_string_from_utf8())
+		if typeof(parsed) != TYPE_ARRAY:
+			return
+		var rows: Array = parsed
+		var new_inv: Array = []
+		for raw in rows:
+			var r: Dictionary = raw
+			var slot: String = str(r.get("slot", "armor"))
+			var tier: int = clampi(int(r.get("tier", 1)), 1, 5)
+			if bool(r.get("is_equipped", false)) and equipped_gear.has(slot):
+				equipped_gear[slot] = tier
+			elif not bool(r.get("is_equipped", false)):
+				new_inv.append({
+					"id": str(r.get("id", "")),
+					"slot": slot,
+					"hero_class": str(r.get("hero_class", "any")),
+					"tier": tier,
+					"req_level": int(r.get("req_level", req_level_for_tier(tier))),
+					"bonus_cp": int(r.get("bonus_cp", tier * 45))
+				})
+		inventory_items = new_inv
+		save_profile()
+	)
+	var err: int = http.request(url, _supabase_headers(), HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+
+
+func cloud_add_item(item: Dictionary) -> void:
+	if is_guest or account_name.is_empty():
+		return
+	var url: String = "%s/rest/v1/player_items" % SUPABASE_URL
+	var payload: Dictionary = {
+		"account_name": account_name,
+		"slot": str(item.get("slot", "armor")),
+		"hero_class": str(item.get("hero_class", "any")),
+		"tier": int(item.get("tier", 1)),
+		"req_level": int(item.get("req_level", 1)),
+		"bonus_cp": int(item.get("bonus_cp", 45)),
+		"is_equipped": false,
+		"is_listed": false
+	}
+	var http: HTTPRequest = _spawn_http()
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray):
+		http.queue_free()
+		if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+			var parsed = JSON.parse_string(body.get_string_from_utf8())
+			if typeof(parsed) == TYPE_ARRAY and parsed.size() > 0:
+				var row: Dictionary = parsed[0]
+				item["id"] = str(row.get("id", item["id"]))
+				save_profile()
+	)
+	var err: int = http.request(url, _supabase_headers(), HTTPClient.METHOD_POST, JSON.stringify(payload))
+	if err != OK:
+		http.queue_free()
+
+
+func cloud_delete_item(item_id: String) -> void:
+	if is_guest or account_name.is_empty() or not item_id.contains("-"):
+		return
+	var url: String = "%s/rest/v1/player_items?id=eq.%s&account_name=eq.%s" % [SUPABASE_URL, item_id.uri_encode(), account_name.uri_encode()]
+	var http: HTTPRequest = _spawn_http()
+	http.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray):
+		http.queue_free()
+	)
+	var err: int = http.request(url, _supabase_headers(), HTTPClient.METHOD_DELETE)
+	if err != OK:
+		http.queue_free()
+
+
+func cloud_unequip_slot(slot: String) -> void:
+	if is_guest or account_name.is_empty():
+		return
+	var un_url: String = "%s/rest/v1/player_items?account_name=eq.%s&slot=eq.%s&is_equipped=eq.true" % [SUPABASE_URL, account_name.uri_encode(), slot.uri_encode()]
+	var h1: HTTPRequest = _spawn_http()
+	h1.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray):
+		h1.queue_free()
+	)
+	var e1: int = h1.request(un_url, _supabase_headers(), HTTPClient.METHOD_PATCH, JSON.stringify({"is_equipped": false}))
+	if e1 != OK:
+		h1.queue_free()
+
+
+func cloud_equip_item(item_id: String, slot: String) -> void:
+	if is_guest or account_name.is_empty() or not item_id.contains("-"):
+		return
+	var un_url: String = "%s/rest/v1/player_items?account_name=eq.%s&slot=eq.%s&is_equipped=eq.true" % [SUPABASE_URL, account_name.uri_encode(), slot.uri_encode()]
+	var h1: HTTPRequest = _spawn_http()
+	h1.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray):
+		h1.queue_free()
+		var eq_url: String = "%s/rest/v1/player_items?id=eq.%s&account_name=eq.%s" % [SUPABASE_URL, item_id.uri_encode(), account_name.uri_encode()]
+		var h2: HTTPRequest = _spawn_http()
+		h2.request_completed.connect(func(_r2: int, _c2: int, _h2: PackedStringArray, _b2: PackedByteArray):
+			h2.queue_free()
+		)
+		var e2: int = h2.request(eq_url, _supabase_headers(), HTTPClient.METHOD_PATCH, JSON.stringify({"is_equipped": true}))
+		if e2 != OK:
+			h2.queue_free()
+	)
+	var e1: int = h1.request(un_url, _supabase_headers(), HTTPClient.METHOD_PATCH, JSON.stringify({"is_equipped": false}))
+	if e1 != OK:
+		h1.queue_free()
+
+
+func fetch_cloud_runes() -> void:
+	if is_guest or account_name.is_empty():
+		return
+	var url: String = "%s/rest/v1/player_runes?account_name=eq.%s" % [SUPABASE_URL, account_name.uri_encode()]
+	var http: HTTPRequest = _spawn_http()
+	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray):
+		http.queue_free()
+		if result != HTTPRequest.RESULT_SUCCESS or code < 200 or code >= 300:
+			return
+		var parsed = JSON.parse_string(body.get_string_from_utf8())
+		if typeof(parsed) != TYPE_ARRAY:
+			return
+		var rows: Array = parsed
+		owned_runes = []
+		equipped_runes = {}
+		for raw in rows:
+			var r: Dictionary = raw
+			var rid: String = str(r.get("rune_id", ""))
+			if RUNE_DATA.has(rid):
+				if not owned_runes.has(rid):
+					owned_runes.append(rid)
+				if bool(r.get("is_equipped", false)):
+					var fk: String = str(RUNE_DATA[rid]["key"])
+					equipped_runes[fk] = rid
+		save_profile()
+	)
+	var err: int = http.request(url, _supabase_headers(), HTTPClient.METHOD_GET)
+	if err != OK:
+		http.queue_free()
+
+
+func cloud_upsert_rune(rune_id: String, equipped: bool) -> void:
+	if is_guest or account_name.is_empty():
+		return
+	var url: String = "%s/rest/v1/player_runes?on_conflict=account_name,rune_id" % SUPABASE_URL
+	var headers: PackedStringArray = PackedStringArray([
+		"apikey: " + SUPABASE_KEY,
+		"Authorization: Bearer " + SUPABASE_KEY,
+		"Content-Type: application/json",
+		"Prefer: resolution=merge-duplicates"
+	])
+	var payload: Dictionary = {
+		"account_name": account_name,
+		"rune_id": rune_id,
+		"is_equipped": equipped
+	}
+	var http: HTTPRequest = _spawn_http()
+	http.request_completed.connect(func(_r: int, _c: int, _h: PackedStringArray, _b: PackedByteArray):
+		http.queue_free()
+	)
+	var err: int = http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
 	if err != OK:
 		http.queue_free()
 

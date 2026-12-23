@@ -32,27 +32,38 @@ var _dot_checkin: TextureRect
 var _dot_afk: TextureRect
 
 # Home Stage
+var _home_aura_sprite: AnimatedSprite2D
 var _home_hero_sprite: AnimatedSprite2D
 var _home_weapon_sprite: Sprite2D
 var _home_pet_sprite: AnimatedSprite2D
 var _home_plus_lbl: Label
 var _stage_lbl: Label
-var _play_btn: Button
+var _play_btn: TextureButton
 
 # Hero Tab
 var _hero_tab_title: Label
 var _hero_tab_sprite: AnimatedSprite2D
-var _hero_stats_lbl: Label
-var _hero_change_btn: Button
+var _hero_name_lbl: Label
+var _hero_cp_val_lbl: Label
+var _hero_stat_wpn_lbl: Label
+var _hero_stat_hp_lbl: Label
+var _hero_stat_wave_lbl: Label
+var _hero_stat_combo_lbl: Label
+var _hero_passive_title_lbl: Label
+var _hero_passive_body_lbl: Label
 
 # Inventory Tab
 var _inv_title: Label
-var _inv_weapon_rect: TextureRect
-var _inv_weapon_lbl: Label
-var _inv_forge_btn: Button
+var _inv_gear_icons: Dictionary = {}
+var _inv_gear_lbls: Dictionary = {}
+var _inv_rune_btns: Dictionary = {}
+var _inv_rune_icons: Dictionary = {}
+var _inv_bag_scroll: ScrollContainer
+var _inv_bag_grid: GridContainer
 
 # Forge Tab
 var _forge_title: Label
+var _forge_enhance_vfx: AnimatedSprite2D
 var _forge_staff_rect: TextureRect
 var _forge_level_lbl: Label
 var _forge_info_lbl: Label
@@ -63,19 +74,24 @@ var _forge_shake: float = 0.0
 
 # Shop Tab
 var _shop_title: Label
-var _gacha_chest_sprite: AnimatedSprite2D
-var _shop_pull_btn: Button
-var _shop_ex_lbl: Label
-var _shop_ex_btn: Button
+var _shop_chest_rect: TextureRect
+var _shop_chest_idx: int = 0
+var _shop_chest_name_lbl: Label
+var _shop_chest_odds_lbl: Label
+var _shop_open_btn: Button
 var _shop_status_lbl: Label
 
 # Modals
 var _info_modal: ColorRect
 var _info_title: Label
+var _info_icon_box: Panel
+var _info_icon_rect: TextureRect
 var _info_body: Label
 var _info_action_btn: Button
+var _info_second_btn: Button
 var _info_close_btn: Button
 var _info_action_cb: Callable
+var _info_second_cb: Callable
 
 var _settings_modal: ColorRect
 var _settings_title: Label
@@ -88,6 +104,13 @@ var _rank_overlay: ColorRect
 var _rank_title: Label
 var _rank_body: VBoxContainer
 var _rank_close_btn: Button
+
+var _wheel_modal: ColorRect
+var _wheel_rect: TextureRect
+var _wheel_status_lbl: Label
+var _wheel_spin_btn: Button
+var _wheel_close_btn: Button
+var _wheel_spinning: bool = false
 
 var _time: float = 0.0
 
@@ -106,6 +129,7 @@ func _ready() -> void:
 	_build_info_modal()
 	_build_settings_modal()
 	_build_leaderboard_overlay()
+	_build_wheel_modal()
 	_refresh_all()
 	_switch_tab("sanh")
 
@@ -122,9 +146,9 @@ func _process(delta: float) -> void:
 		_home_plus_lbl.position.y = 238.0 + sin(_time * 3.5) * 1.5
 	if _forge_shake > 0.0 and _forge_staff_rect:
 		_forge_shake = maxf(0.0, _forge_shake - delta * 24.0)
-		_forge_staff_rect.position.x = 140.0 + sin(_time * 75.0) * _forge_shake
+		_forge_staff_rect.position.x = 124.0 + sin(_time * 75.0) * _forge_shake
 	elif _forge_staff_rect:
-		_forge_staff_rect.position.x = 140.0
+		_forge_staff_rect.position.x = 124.0
 
 
 func _load_tex(path: String) -> Texture2D:
@@ -144,6 +168,44 @@ func _make_box_style(bg: Color, border: Color, bw: int = 2, radius: int = 5) -> 
 	sb.content_margin_top = 5
 	sb.content_margin_bottom = 5
 	return sb
+
+
+func _make_tex_panel(tex_file: String, ml: float, mr: float, mt: float, mb: float, pad_x: float = 10.0, pad_y: float = 6.0) -> StyleBoxTexture:
+	var sb: StyleBoxTexture = StyleBoxTexture.new()
+	sb.texture = _load_tex(UI_DIR + tex_file)
+	sb.texture_margin_left = ml
+	sb.texture_margin_right = mr
+	sb.texture_margin_top = mt
+	sb.texture_margin_bottom = mb
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
+	return sb
+
+
+func _make_section_title(parent: Control, pos: Vector2, sz: Vector2, fsize: int = 12) -> Label:
+	var bg: TextureRect = TextureRect.new()
+	bg.texture = _load_tex(UI_DIR + "ui_section_ribbon.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_SCALE
+	bg.position = pos
+	bg.size = sz
+	parent.add_child(bg)
+
+	var lbl: Label = Label.new()
+	lbl.position = Vector2(pos.x + 24.0, pos.y)
+	lbl.size = Vector2(sz.x - 48.0, sz.y)
+	lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	lbl.add_theme_font_size_override("font_size", fsize)
+	lbl.add_theme_color_override("font_color", Color("#ffd859"))
+	lbl.add_theme_color_override("font_outline_color", Color("#170d06"))
+	lbl.add_theme_constant_override("outline_size", 4)
+	parent.add_child(lbl)
+	return lbl
 
 
 func _make_tex_btn(text_val: String, tex_file: String, font_col: Color, min_h: float = 42.0, fsize: int = 12) -> Button:
@@ -248,8 +310,9 @@ func _build_top_bar() -> void:
 
 	# Name + CP inside trapezoid box
 	_hero_title_lbl = Label.new()
-	_hero_title_lbl.position = Vector2(86, 13)
-	_hero_title_lbl.size = Vector2(56, 16)
+	_hero_title_lbl.position = Vector2(85, 15)
+	_hero_title_lbl.size = Vector2(56, 15)
+	_hero_title_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_hero_title_lbl.clip_text = true
 	_hero_title_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_hero_title_lbl.add_theme_font_size_override("font_size", 9)
@@ -257,8 +320,9 @@ func _build_top_bar() -> void:
 	add_child(_hero_title_lbl)
 
 	_hero_cp_lbl = Label.new()
-	_hero_cp_lbl.position = Vector2(82, 28)
-	_hero_cp_lbl.size = Vector2(60, 15)
+	_hero_cp_lbl.position = Vector2(85, 29)
+	_hero_cp_lbl.size = Vector2(54, 15)
+	_hero_cp_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_hero_cp_lbl.clip_text = true
 	_hero_cp_lbl.add_theme_font_size_override("font_size", 9)
 	_hero_cp_lbl.add_theme_color_override("font_color", Color("#ffd859"))
@@ -274,8 +338,9 @@ func _build_top_bar() -> void:
 	add_child(coin_ic)
 
 	_gold_lbl = Label.new()
-	_gold_lbl.position = Vector2(181, 18)
-	_gold_lbl.size = Vector2(36, 18)
+	_gold_lbl.position = Vector2(181, 19)
+	_gold_lbl.size = Vector2(36, 16)
+	_gold_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_gold_lbl.clip_text = true
 	_gold_lbl.add_theme_font_size_override("font_size", 10)
 	_gold_lbl.add_theme_color_override("font_color", Color("#ffffff"))
@@ -290,8 +355,9 @@ func _build_top_bar() -> void:
 	add_child(gem_ic)
 
 	_gem_lbl = Label.new()
-	_gem_lbl.position = Vector2(236, 18)
-	_gem_lbl.size = Vector2(30, 18)
+	_gem_lbl.position = Vector2(236, 19)
+	_gem_lbl.size = Vector2(30, 16)
+	_gem_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_gem_lbl.clip_text = true
 	_gem_lbl.add_theme_font_size_override("font_size", 10)
 	_gem_lbl.add_theme_color_override("font_color", Color("#7ce8ff"))
@@ -344,6 +410,12 @@ func _build_home_tab() -> void:
 	if pet_sf.has_animation("idle") and pet_sf.get_frame_count("idle") > 0:
 		_home_pet_sprite.play("idle")
 	view.add_child(_home_pet_sprite)
+
+	_home_aura_sprite = AnimatedSprite2D.new()
+	_home_aura_sprite.position = Vector2(180, 316)
+	_home_aura_sprite.scale = Vector2(1.45, 1.45)
+	_home_aura_sprite.visible = false
+	view.add_child(_home_aura_sprite)
 
 	_home_hero_sprite = AnimatedSprite2D.new()
 	_home_hero_sprite.position = Vector2(180, 294)
@@ -410,11 +482,12 @@ func _build_home_tab() -> void:
 	view.add_child(prev_btn)
 
 	_stage_lbl = Label.new()
-	_stage_lbl.position = Vector2(84, 441)
-	_stage_lbl.size = Vector2(192, 22)
+	_stage_lbl.position = Vector2(84, 434)
+	_stage_lbl.size = Vector2(192, 36)
 	_stage_lbl.clip_text = true
 	_stage_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_stage_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_stage_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_stage_lbl.add_theme_font_size_override("font_size", 12)
 	_stage_lbl.add_theme_color_override("font_color", Color("#ffffff"))
 	_stage_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
@@ -433,32 +506,13 @@ func _build_home_tab() -> void:
 	next_btn.pressed.connect(func(): _change_biome(1))
 	view.add_child(next_btn)
 
-	# Exact Radiant Golden Diamond-Capped BATTLE Button from Image_4
-	_play_btn = Button.new()
-	_play_btn.text = "CHIẾN ĐẤU"
-	_play_btn.clip_text = true
+	# Exact Radiant Golden Diamond-Capped BATTLE Button (baked VI / EN pixel art)
+	_play_btn = TextureButton.new()
+	_play_btn.ignore_texture_size = true
+	_play_btn.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 	_play_btn.focus_mode = Control.FOCUS_NONE
-	_play_btn.add_theme_font_size_override("font_size", 20)
-	_play_btn.add_theme_color_override("font_color", Color("#5c2406"))
-	_play_btn.add_theme_color_override("font_hover_color", Color("#3a1402"))
-	_play_btn.add_theme_constant_override("outline_size", 0)
-
-	var b_tex: Texture2D = _load_tex(UI_DIR + "exact_battle_btn.png")
-	var b_norm: StyleBoxTexture = StyleBoxTexture.new()
-	b_norm.texture = b_tex
-	b_norm.texture_margin_left = 48.0
-	b_norm.texture_margin_right = 48.0
-	b_norm.texture_margin_top = 18.0
-	b_norm.texture_margin_bottom = 18.0
-	var b_hov: StyleBoxTexture = b_norm.duplicate()
-	b_hov.modulate_color = Color(1.14, 1.12, 1.04, 1.0)
-	var b_prs: StyleBoxTexture = b_norm.duplicate()
-	b_prs.modulate_color = Color(0.88, 0.88, 0.88, 1.0)
-	_play_btn.add_theme_stylebox_override("normal", b_norm)
-	_play_btn.add_theme_stylebox_override("hover", b_hov)
-	_play_btn.add_theme_stylebox_override("pressed", b_prs)
-	_play_btn.position = Vector2(54, 480)
-	_play_btn.size = Vector2(252, 72)
+	_play_btn.position = Vector2(54, 476)
+	_play_btn.size = Vector2(252, 82)
 	_play_btn.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/main.tscn"))
 	view.add_child(_play_btn)
 
@@ -477,47 +531,92 @@ func _build_hero_tab() -> void:
 	card.size = Vector2(332, 496)
 	view.add_child(card)
 
-	_hero_tab_title = Label.new()
-	_hero_tab_title.position = Vector2(24, 96)
-	_hero_tab_title.size = Vector2(312, 24)
-	_hero_tab_title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_hero_tab_title.add_theme_font_size_override("font_size", 14)
-	_hero_tab_title.add_theme_color_override("font_color", Color("#ffd859"))
-	view.add_child(_hero_tab_title)
+	_hero_tab_title = _make_section_title(view, Vector2(56, 86), Vector2(248, 36), 12)
 
 	var ped: TextureRect = TextureRect.new()
 	ped.texture = _load_tex(UI_DIR + "ui_hero_pedestal.png")
 	ped.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ped.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	ped.position = Vector2(96, 118)
-	ped.size = Vector2(168, 184)
+	ped.position = Vector2(108, 120)
+	ped.size = Vector2(144, 144)
 	view.add_child(ped)
 
 	_hero_tab_sprite = AnimatedSprite2D.new()
-	_hero_tab_sprite.position = Vector2(180, 224)
-	_hero_tab_sprite.scale = Vector2(1.38, 1.38)
+	_hero_tab_sprite.position = Vector2(180, 204)
+	_hero_tab_sprite.scale = Vector2(1.24, 1.24)
 	view.add_child(_hero_tab_sprite)
 
-	var stats_box: PanelContainer = PanelContainer.new()
-	stats_box.position = Vector2(56, 308)
-	stats_box.size = Vector2(248, 148)
-	stats_box.add_theme_stylebox_override("panel", _make_box_style(Color(0.08, 0.06, 0.13, 0.90), Color("#7d6238"), 2, 6))
-	view.add_child(stats_box)
+	# Zone 1: Identity Strip (Name + Class | CP)
+	var id_box: Panel = Panel.new()
+	id_box.position = Vector2(54, 268)
+	id_box.size = Vector2(252, 36)
+	id_box.add_theme_stylebox_override("panel", _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 10.0, 4.0))
+	view.add_child(id_box)
 
-	_hero_stats_lbl = Label.new()
-	_hero_stats_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_hero_stats_lbl.add_theme_font_size_override("font_size", 11)
-	_hero_stats_lbl.add_theme_color_override("font_color", Color("#f2ebf7"))
-	stats_box.add_child(_hero_stats_lbl)
+	_hero_name_lbl = Label.new()
+	_hero_name_lbl.position = Vector2(24, 0)
+	_hero_name_lbl.size = Vector2(116, 36)
+	_hero_name_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_hero_name_lbl.clip_text = true
+	_hero_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_hero_name_lbl.add_theme_font_size_override("font_size", 10)
+	_hero_name_lbl.add_theme_color_override("font_color", Color("#ffffff"))
+	id_box.add_child(_hero_name_lbl)
 
-	_hero_change_btn = _make_tex_btn("ĐỔI HỆ", "btn_green.png", Color("#eafff0"), 44.0, 12)
-	_hero_change_btn.position = Vector2(64, 468)
-	_hero_change_btn.size = Vector2(232, 44)
-	_hero_change_btn.pressed.connect(func():
-		PlayerProfile.open_create_on_start = true
-		get_tree().change_scene_to_file("res://scenes/start_screen.tscn")
-	)
-	view.add_child(_hero_change_btn)
+	_hero_cp_val_lbl = Label.new()
+	_hero_cp_val_lbl.position = Vector2(140, 0)
+	_hero_cp_val_lbl.size = Vector2(86, 36)
+	_hero_cp_val_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_RIGHT
+	_hero_cp_val_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_hero_cp_val_lbl.add_theme_font_size_override("font_size", 10)
+	_hero_cp_val_lbl.add_theme_color_override("font_color", Color("#ffd859"))
+	id_box.add_child(_hero_cp_val_lbl)
+
+	# Zone 2: 2x2 Stat Cards (Weapon, HP, Best Wave, Max Combo)
+	_hero_stat_wpn_lbl = _make_stat_tile(view, Vector2(54, 308), Vector2(122, 38), Color("#c99838"), Color("#ffe082"))
+	_hero_stat_hp_lbl = _make_stat_tile(view, Vector2(184, 308), Vector2(122, 38), Color("#c95a6b"), Color("#ff9aa8"))
+	_hero_stat_wave_lbl = _make_stat_tile(view, Vector2(54, 350), Vector2(122, 38), Color("#4fa8c9"), Color("#80f0ff"))
+	_hero_stat_combo_lbl = _make_stat_tile(view, Vector2(184, 350), Vector2(122, 38), Color("#9e6bd6"), Color("#e0b8ff"))
+
+	# Zone 3: Passive Skill Card
+	var pas_box: Panel = Panel.new()
+	pas_box.position = Vector2(54, 394)
+	pas_box.size = Vector2(252, 70)
+	pas_box.add_theme_stylebox_override("panel", _make_tex_panel("ui_info_box_frame.png", 18.0, 18.0, 14.0, 14.0, 14.0, 8.0))
+	view.add_child(pas_box)
+
+	_hero_passive_title_lbl = Label.new()
+	_hero_passive_title_lbl.position = Vector2(28, 18)
+	_hero_passive_title_lbl.size = Vector2(196, 13)
+	_hero_passive_title_lbl.add_theme_font_size_override("font_size", 9)
+	_hero_passive_title_lbl.add_theme_color_override("font_color", Color("#ffd859"))
+	pas_box.add_child(_hero_passive_title_lbl)
+
+	_hero_passive_body_lbl = Label.new()
+	_hero_passive_body_lbl.position = Vector2(28, 31)
+	_hero_passive_body_lbl.size = Vector2(196, 21)
+	_hero_passive_body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_hero_passive_body_lbl.add_theme_font_size_override("font_size", 9)
+	_hero_passive_body_lbl.add_theme_color_override("font_color", Color("#f2ebf7"))
+	pas_box.add_child(_hero_passive_body_lbl)
+
+
+func _make_stat_tile(parent: Control, pos: Vector2, sz: Vector2, _border_col: Color, text_col: Color) -> Label:
+	var box: Panel = Panel.new()
+	box.position = pos
+	box.size = sz
+	box.add_theme_stylebox_override("panel", _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 8.0, 4.0))
+	parent.add_child(box)
+	var lbl: Label = Label.new()
+	lbl.position = Vector2(14, 0)
+	lbl.size = Vector2(sz.x - 28, sz.y)
+	lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	lbl.clip_text = true
+	lbl.add_theme_font_size_override("font_size", 10)
+	lbl.add_theme_color_override("font_color", text_col)
+	box.add_child(lbl)
+	return lbl
 
 
 func _build_inventory_tab() -> void:
@@ -534,76 +633,264 @@ func _build_inventory_tab() -> void:
 	card.size = Vector2(332, 496)
 	view.add_child(card)
 
-	_inv_title = Label.new()
-	_inv_title.position = Vector2(24, 96)
-	_inv_title.size = Vector2(312, 24)
-	_inv_title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_inv_title.add_theme_font_size_override("font_size", 14)
-	_inv_title.add_theme_color_override("font_color", Color("#ffd859"))
-	view.add_child(_inv_title)
+	_inv_title = _make_section_title(view, Vector2(56, 86), Vector2(248, 36), 11)
 
-	var w_box: Panel = Panel.new()
-	w_box.position = Vector2(56, 134)
-	w_box.size = Vector2(248, 86)
-	w_box.add_theme_stylebox_override("panel", _make_box_style(Color(0.08, 0.06, 0.13, 0.92), Color("#d9a441"), 2, 6))
-	view.add_child(w_box)
+	# 6-Slot Equipment Grid (2 rows x 3 cols)
+	var slot_ids: Array = ["weapon", "helmet", "armor", "boots", "ring", "amulet"]
+	for i in range(slot_ids.size()):
+		var sid: String = str(slot_ids[i])
+		var col_i: int = i % 3
+		var row_i: int = i / 3
+		var sx: float = 56.0 + float(col_i) * 85.0
+		var sy: float = 130.0 + float(row_i) * 82.0
 
-	_inv_weapon_rect = TextureRect.new()
-	_inv_weapon_rect.position = Vector2(64, 140)
-	_inv_weapon_rect.size = Vector2(48, 72)
-	_inv_weapon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_inv_weapon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.add_child(_inv_weapon_rect)
+		var slot_btn: Button = Button.new()
+		slot_btn.position = Vector2(sx, sy)
+		slot_btn.size = Vector2(78, 76)
+		slot_btn.focus_mode = Control.FOCUS_NONE
+		var sb_n: StyleBoxTexture = _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 4.0, 4.0)
+		var sb_h: StyleBoxTexture = sb_n.duplicate()
+		sb_h.modulate_color = Color(1.18, 1.15, 1.08, 1.0)
+		slot_btn.add_theme_stylebox_override("normal", sb_n)
+		slot_btn.add_theme_stylebox_override("hover", sb_h)
+		slot_btn.add_theme_stylebox_override("pressed", sb_n)
+		slot_btn.pressed.connect(func(): _on_gear_slot_pressed(sid))
+		view.add_child(slot_btn)
 
-	_inv_weapon_lbl = Label.new()
-	_inv_weapon_lbl.position = Vector2(120, 146)
-	_inv_weapon_lbl.size = Vector2(174, 62)
-	_inv_weapon_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_inv_weapon_lbl.add_theme_font_size_override("font_size", 11)
-	_inv_weapon_lbl.add_theme_color_override("font_color", Color("#ffe6a3"))
-	view.add_child(_inv_weapon_lbl)
+		var ic: TextureRect = TextureRect.new()
+		if sid == "weapon":
+			slot_btn.clip_contents = true
+			ic.position = Vector2(6, -5)
+			ic.size = Vector2(66, 62)
+			ic.pivot_offset = Vector2(33, 31)
+			ic.rotation_degrees = 42.0
+		else:
+			ic.position = Vector2(19, 9)
+			ic.size = Vector2(40, 38)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot_btn.add_child(ic)
+		_inv_gear_icons[sid] = ic
 
-	var p_box: PanelContainer = PanelContainer.new()
-	p_box.position = Vector2(56, 232)
-	p_box.size = Vector2(248, 66)
-	p_box.add_theme_stylebox_override("panel", _make_box_style(Color(0.08, 0.06, 0.13, 0.92), Color("#ff8f33"), 2, 6))
-	view.add_child(p_box)
+		var gl: Label = Label.new()
+		gl.position = Vector2(10, 47)
+		gl.size = Vector2(58, 15)
+		gl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+		gl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+		gl.clip_text = true
+		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		gl.add_theme_font_size_override("font_size", 9)
+		gl.add_theme_color_override("font_color", Color("#ffe6a3"))
+		gl.add_theme_color_override("font_outline_color", Color("#000000"))
+		gl.add_theme_constant_override("outline_size", 3)
+		slot_btn.add_child(gl)
+		_inv_gear_lbls[sid] = gl
 
-	var p_lbl: Label = Label.new()
-	p_lbl.text = "PET: Ember Spirit\n+10% Gold Drop"
-	p_lbl.add_theme_font_size_override("font_size", 10)
-	p_lbl.add_theme_color_override("font_color", Color("#ffd0a6"))
-	p_box.add_child(p_lbl)
+	# 5 compact Rune slots directly beneath the 6 equipped gear slots
+	for i in range(PlayerProfile.RUNE_ORDER.size()):
+		var rid: String = str(PlayerProfile.RUNE_ORDER[i])
+		var rbtn: Button = Button.new()
+		rbtn.position = Vector2(56.0 + float(i) * 51.0, 292.0)
+		rbtn.size = Vector2(44, 34)
+		rbtn.focus_mode = Control.FOCUS_NONE
+		var rsb: StyleBoxFlat = _make_box_style(Color("#151020"), Color("#4a3f5c"), 2, 4)
+		rbtn.add_theme_stylebox_override("normal", rsb)
+		rbtn.add_theme_stylebox_override("hover", rsb)
+		rbtn.add_theme_stylebox_override("pressed", rsb)
+		rbtn.add_theme_stylebox_override("disabled", rsb)
+		rbtn.pressed.connect(func(): _on_rune_slot_pressed(rid))
+		view.add_child(rbtn)
+		_inv_rune_btns[rid] = rbtn
 
-	var r_title: Label = Label.new()
-	r_title.text = "RUNE KEYCAPS:"
-	r_title.position = Vector2(56, 314)
-	r_title.add_theme_font_size_override("font_size", 11)
-	r_title.add_theme_color_override("font_color", Color("#80f0ff"))
-	view.add_child(r_title)
+		var ric: TextureRect = TextureRect.new()
+		ric.position = Vector2(10, 5)
+		ric.size = Vector2(24, 24)
+		ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ric.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rbtn.add_child(ric)
+		_inv_rune_icons[rid] = ric
 
-	var runes: Array = [
-		"[A] Fire Rune (+DMG)",
-		"[E] Ice Rune (+Slow)",
-		"[S] Volt Rune (+ULT)"
-	]
-	for i in range(runes.size()):
-		var rb: PanelContainer = PanelContainer.new()
-		rb.position = Vector2(56, 338 + i * 44)
-		rb.size = Vector2(248, 36)
-		rb.add_theme_stylebox_override("panel", _make_box_style(Color("#1e172e"), Color("#6d5e87"), 2, 4))
-		view.add_child(rb)
-		var rl: Label = Label.new()
-		rl.text = str(runes[i])
-		rl.add_theme_font_size_override("font_size", 10)
-		rl.add_theme_color_override("font_color", Color("#f2ebf7"))
-		rb.add_child(rl)
+	# Recessed dark obsidian inventory tray behind the 4-column RPG Grid
+	var bag_tray: Panel = Panel.new()
+	bag_tray.position = Vector2(52, 332)
+	bag_tray.size = Vector2(256, 188)
+	bag_tray.add_theme_stylebox_override("panel", _make_tex_panel("ui_info_box_frame.png", 18.0, 18.0, 14.0, 14.0, 8.0, 8.0))
+	view.add_child(bag_tray)
 
-	_inv_forge_btn = _make_tex_btn("LÒ RÈN", "btn_purple.png", Color("#fae8ff"), 40.0, 11)
-	_inv_forge_btn.position = Vector2(64, 476)
-	_inv_forge_btn.size = Vector2(232, 40)
-	_inv_forge_btn.pressed.connect(func(): _switch_tab("ren"))
-	view.add_child(_inv_forge_btn)
+	# Scrollable 4-column RPG Inventory Grid (KHO ĐỒ)
+	_inv_bag_scroll = ScrollContainer.new()
+	_inv_bag_scroll.position = Vector2(68, 348)
+	_inv_bag_scroll.size = Vector2(224, 156)
+	_inv_bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	view.add_child(_inv_bag_scroll)
+
+	_inv_bag_grid = GridContainer.new()
+	_inv_bag_grid.columns = 4
+	_inv_bag_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inv_bag_grid.add_theme_constant_override("h_separation", 6)
+	_inv_bag_grid.add_theme_constant_override("v_separation", 6)
+	_inv_bag_scroll.add_child(_inv_bag_grid)
+
+
+func _refresh_inventory_list(en_lang: bool) -> void:
+	if not _inv_bag_grid:
+		return
+	for c in _inv_bag_grid.get_children():
+		c.queue_free()
+
+	var tier_cols: Array = [Color("#b8aec9"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
+	var total_slots: int = maxi(12, PlayerProfile.inventory_items.size())
+	for idx in range(total_slots):
+		var cell: Button = Button.new()
+		cell.custom_minimum_size = Vector2(50, 50)
+		cell.focus_mode = Control.FOCUS_NONE
+		var has_item: bool = (idx < PlayerProfile.inventory_items.size())
+		var border_col: Color = Color("#4a3f5c")
+		if has_item:
+			var it_t: int = clampi(int(PlayerProfile.inventory_items[idx].get("tier", 1)), 1, 5)
+			border_col = tier_cols[it_t - 1]
+		var sb: StyleBoxFlat = _make_box_style(Color("#151020"), border_col, 2, 4)
+		var sb_h: StyleBoxFlat = _make_box_style(Color("#251c38"), border_col.lightened(0.2), 2, 4)
+		cell.add_theme_stylebox_override("normal", sb)
+		cell.add_theme_stylebox_override("hover", sb_h)
+		cell.add_theme_stylebox_override("pressed", sb)
+		cell.add_theme_stylebox_override("disabled", sb)
+		_inv_bag_grid.add_child(cell)
+
+		if not has_item:
+			cell.disabled = true
+			continue
+
+		var it: Dictionary = PlayerProfile.inventory_items[idx]
+		var iid: String = str(it.get("id", ""))
+		var sid: String = str(it.get("slot", "armor"))
+		var icls: String = str(it.get("hero_class", "any"))
+		var tier: int = clampi(int(it.get("tier", 1)), 1, 5)
+		var chk: Dictionary = PlayerProfile.can_equip_item(it)
+		var can_eq: bool = bool(chk["ok"])
+
+		var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [sid, tier]
+		if icls != "any":
+			g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [icls, sid, tier]
+		var ic: TextureRect = TextureRect.new()
+		ic.texture = _load_tex(g_path)
+		ic.position = Vector2(7, 6)
+		ic.size = Vector2(36, 36)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not can_eq:
+			ic.modulate = Color(0.65, 0.65, 0.72, 0.85)
+		cell.add_child(ic)
+
+		var t_lbl: Label = Label.new()
+		t_lbl.text = "T%d" % tier
+		t_lbl.position = Vector2(22, 33)
+		t_lbl.size = Vector2(24, 14)
+		t_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_RIGHT
+		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		t_lbl.add_theme_font_size_override("font_size", 9)
+		t_lbl.add_theme_color_override("font_color", tier_cols[tier - 1])
+		t_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
+		t_lbl.add_theme_constant_override("outline_size", 3)
+		cell.add_child(t_lbl)
+
+		cell.pressed.connect(func(): _open_item_detail_modal(it, iid, en_lang))
+
+
+func _open_item_detail_modal(it: Dictionary, iid: String, en_lang: bool) -> void:
+	var slot_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo Giáp", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây Chuyền"}
+	var slot_en: Dictionary = {"helmet": "Helmet", "armor": "Armor", "boots": "Boots", "ring": "Ring", "amulet": "Amulet"}
+	var sid: String = str(it.get("slot", "armor"))
+	var icls: String = str(it.get("hero_class", "any"))
+	var tier: int = clampi(int(it.get("tier", 1)), 1, 5)
+	var req_lv: int = int(it.get("req_level", 1))
+	var cp_b: int = int(it.get("bonus_cp", tier * 45))
+	var chk: Dictionary = PlayerProfile.can_equip_item(it)
+	var can_eq: bool = bool(chk["ok"])
+	var val: Dictionary = PlayerProfile.get_sell_value(tier)
+	var rar: String = PlayerProfile.get_rarity_name(tier, en_lang)
+	var sell_str: String = "+%dG" % int(val["gold"])
+	if int(val["gems"]) > 0:
+		sell_str += " & +%d Gem" % int(val["gems"])
+	var sname: String = str(slot_en.get(sid, sid)) if en_lang else str(slot_vi.get(sid, sid))
+	var cls_txt: String = ("All" if en_lang else "Mọi hệ") if icls == "any" else str(PlayerProfile.get_class_data(icls)["name"])
+	var title: String = "%s T%d (%s)" % [sname.to_upper(), tier, rar]
+	var body: String = (
+		"Class: %s  |  Req: Lv.%d\nPower: +%d CP  |  Sell: %s\n%s" % [cls_txt, req_lv, cp_b, sell_str, "Ready to equip!" if can_eq else str(chk["reason"])]
+		if en_lang else
+		"Hệ: %s  |  Yêu cầu: Lv.%d\nLực chiến: +%d CP  |  Bán: %s\n%s" % [cls_txt, req_lv, cp_b, sell_str, "Có thể trang bị ngay!" if can_eq else str(chk["reason"])]
+	)
+	var sell_label: String = ("SELL (%s)" % sell_str) if en_lang else ("BÁN (%s)" % sell_str)
+	var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [sid, tier]
+	if icls != "any":
+		g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [icls, sid, tier]
+	var tier_cols: Array = [Color("#b8aec9"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
+	if can_eq:
+		_show_modal_dual(title, body, "EQUIP" if en_lang else "TRANG BỊ", func():
+			PlayerProfile.equip_item(iid)
+			_refresh_all()
+		, sell_label, func():
+			PlayerProfile.sell_item(iid)
+			_refresh_all()
+		)
+	else:
+		_show_modal(title, body, sell_label, func():
+			PlayerProfile.sell_item(iid)
+			_refresh_all()
+		)
+	_set_modal_icon(g_path, tier_cols[tier - 1])
+
+
+func _on_gear_slot_pressed(slot_id: String) -> void:
+	if slot_id == "weapon":
+		_switch_tab("ren")
+		return
+	var en_lang: bool = (PlayerProfile.language == "en")
+	var slot_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo Giáp", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây Chuyền"}
+	var slot_en: Dictionary = {"helmet": "Helmet", "armor": "Armor", "boots": "Boots", "ring": "Ring", "amulet": "Amulet"}
+	var tier: int = clampi(int(PlayerProfile.equipped_gear.get(slot_id, 1)), 1, 5)
+	var rar: String = PlayerProfile.get_rarity_name(tier, en_lang)
+	var sname: String = str(slot_en.get(slot_id, slot_id)) if en_lang else str(slot_vi.get(slot_id, slot_id))
+	var cp_b: int = maxi(0, tier - 1) * 45
+	var title: String = "%s T%d (%s)" % [sname.to_upper(), tier, rar]
+	var body: String = (
+		"Equipped • Req Lv.%d\nBonus Power: +%d CP" % [PlayerProfile.req_level_for_tier(tier), cp_b]
+		if en_lang else
+		"Đang trang bị • Mốc Lv.%d\nLực chiến cộng thêm: +%d CP" % [PlayerProfile.req_level_for_tier(tier), cp_b]
+	)
+	var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [slot_id, tier]
+	if slot_id == "helmet" or slot_id == "armor" or slot_id == "boots":
+		g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [PlayerProfile.hero_class, slot_id, tier]
+	var tier_cols: Array = [Color("#b8aec9"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
+	if tier > 1:
+		_show_modal(title, body, "UNEQUIP" if en_lang else "THÁO ĐỒ", func():
+			PlayerProfile.unequip_slot(slot_id)
+			_refresh_all()
+		)
+	else:
+		_show_modal(title, body + ("\n(Starter gear)" if en_lang else "\n(Đồ cơ bản mặc định)"), "", Callable(), false)
+	_set_modal_icon(g_path, tier_cols[tier - 1])
+
+
+func _on_rune_slot_pressed(rune_id: String) -> void:
+	if not PlayerProfile.owned_runes.has(rune_id):
+		return
+	var rinfo: Dictionary = PlayerProfile.RUNE_DATA.get(rune_id, {})
+	if rinfo.is_empty():
+		return
+	var fixed_key: String = str(rinfo["key"])
+	var now_equipped: bool = false
+	if PlayerProfile.equipped_runes.has(fixed_key):
+		PlayerProfile.equipped_runes.erase(fixed_key)
+	else:
+		PlayerProfile.equipped_runes[fixed_key] = rune_id
+		now_equipped = true
+	PlayerProfile.save_profile()
+	PlayerProfile.cloud_upsert_rune(rune_id, now_equipped)
+	_refresh_all()
 
 
 func _build_forge_tab() -> void:
@@ -620,23 +907,19 @@ func _build_forge_tab() -> void:
 	card.size = Vector2(332, 496)
 	view.add_child(card)
 
-	_forge_title = Label.new()
-	_forge_title.position = Vector2(24, 96)
-	_forge_title.size = Vector2(312, 24)
-	_forge_title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_forge_title.add_theme_font_size_override("font_size", 15)
-	_forge_title.add_theme_color_override("font_color", Color("#ffd859"))
-	view.add_child(_forge_title)
+	_forge_title = _make_section_title(view, Vector2(56, 86), Vector2(248, 36), 12)
 
 	var slot_bg: Panel = Panel.new()
 	slot_bg.position = Vector2(106, 134)
 	slot_bg.size = Vector2(148, 146)
-	slot_bg.add_theme_stylebox_override("panel", _make_box_style(Color("#1b1329"), Color("#c99838"), 2, 8))
+	slot_bg.add_theme_stylebox_override("panel", _make_tex_panel("ui_info_box_frame.png", 36.0, 36.0, 26.0, 26.0, 12.0, 10.0))
 	view.add_child(slot_bg)
 
 	_forge_staff_rect = TextureRect.new()
-	_forge_staff_rect.position = Vector2(140, 146)
-	_forge_staff_rect.size = Vector2(80, 122)
+	_forge_staff_rect.position = Vector2(124, 150)
+	_forge_staff_rect.size = Vector2(112, 112)
+	_forge_staff_rect.pivot_offset = Vector2(56, 56)
+	_forge_staff_rect.rotation_degrees = 32.0
 	_forge_staff_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_forge_staff_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	view.add_child(_forge_staff_rect)
@@ -695,82 +978,86 @@ func _build_shop_tab() -> void:
 	card.size = Vector2(332, 496)
 	view.add_child(card)
 
-	_shop_title = Label.new()
-	_shop_title.position = Vector2(24, 96)
-	_shop_title.size = Vector2(312, 24)
-	_shop_title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_shop_title.add_theme_font_size_override("font_size", 14)
-	_shop_title.add_theme_color_override("font_color", Color("#ffd859"))
-	view.add_child(_shop_title)
+	_shop_title = _make_section_title(view, Vector2(56, 86), Vector2(248, 36), 12)
 
-	_gacha_chest_sprite = AnimatedSprite2D.new()
-	var csf: SpriteFrames = SpriteFrames.new()
-	SpriteHelper.add_strip_anim(csf, "open", UI_DIR + "gacha_chest_sheet.png", 72, 6.0, false)
-	_gacha_chest_sprite.sprite_frames = csf
-	_gacha_chest_sprite.position = Vector2(180, 186)
-	_gacha_chest_sprite.scale = Vector2(1.45, 1.45)
-	if csf.has_animation("open"):
-		_gacha_chest_sprite.animation = "open"
-		_gacha_chest_sprite.frame = 0
-	view.add_child(_gacha_chest_sprite)
+	_shop_chest_rect = TextureRect.new()
+	_shop_chest_rect.position = Vector2(126, 138)
+	_shop_chest_rect.size = Vector2(108, 108)
+	_shop_chest_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_shop_chest_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	view.add_child(_shop_chest_rect)
 
-	var chest_desc: Label = Label.new()
-	chest_desc.text = "15% +1 Weapon • 55% 300-600G • 30% +80 Gem"
-	chest_desc.position = Vector2(54, 248)
-	chest_desc.size = Vector2(252, 34)
-	chest_desc.clip_text = true
-	chest_desc.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	chest_desc.add_theme_font_size_override("font_size", 10)
-	chest_desc.add_theme_color_override("font_color", Color("#fae8ff"))
-	view.add_child(chest_desc)
+	# Chest selector arrows (◀ | ▶)
+	var prev_c: Button = Button.new()
+	prev_c.text = "◀"
+	prev_c.flat = true
+	prev_c.position = Vector2(54, 180)
+	prev_c.size = Vector2(36, 36)
+	prev_c.focus_mode = Control.FOCUS_NONE
+	prev_c.add_theme_font_size_override("font_size", 20)
+	prev_c.add_theme_color_override("font_color", Color("#ffd859"))
+	prev_c.pressed.connect(func(): _cycle_shop_chest(-1))
+	view.add_child(prev_c)
 
-	_shop_pull_btn = _make_tex_btn("MỞ RƯƠNG (50 GEM)", "btn_purple.png", Color("#fae8ff"), 44.0, 12)
-	_shop_pull_btn.position = Vector2(64, 294)
-	_shop_pull_btn.size = Vector2(232, 44)
-	_shop_pull_btn.pressed.connect(_on_gacha_pull)
-	view.add_child(_shop_pull_btn)
+	var next_c: Button = Button.new()
+	next_c.text = "▶"
+	next_c.flat = true
+	next_c.position = Vector2(270, 180)
+	next_c.size = Vector2(36, 36)
+	next_c.focus_mode = Control.FOCUS_NONE
+	next_c.add_theme_font_size_override("font_size", 20)
+	next_c.add_theme_color_override("font_color", Color("#ffd859"))
+	next_c.pressed.connect(func(): _cycle_shop_chest(1))
+	view.add_child(next_c)
 
-	var ex_box: PanelContainer = PanelContainer.new()
-	ex_box.position = Vector2(56, 356)
-	ex_box.size = Vector2(248, 44)
-	ex_box.add_theme_stylebox_override("panel", _make_box_style(Color("#161f2e"), Color("#66a8e8"), 2, 6))
-	view.add_child(ex_box)
+	_shop_chest_name_lbl = Label.new()
+	_shop_chest_name_lbl.position = Vector2(54, 256)
+	_shop_chest_name_lbl.size = Vector2(252, 24)
+	_shop_chest_name_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_shop_chest_name_lbl.add_theme_font_size_override("font_size", 14)
+	_shop_chest_name_lbl.add_theme_color_override("font_color", Color("#ffd859"))
+	view.add_child(_shop_chest_name_lbl)
 
-	_shop_ex_lbl = Label.new()
-	_shop_ex_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_shop_ex_lbl.add_theme_font_size_override("font_size", 11)
-	_shop_ex_lbl.add_theme_color_override("font_color", Color("#a8e6ff"))
-	ex_box.add_child(_shop_ex_lbl)
+	var odds_box: Panel = Panel.new()
+	odds_box.position = Vector2(54, 286)
+	odds_box.size = Vector2(252, 54)
+	odds_box.add_theme_stylebox_override("panel", _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 12.0, 6.0))
+	view.add_child(odds_box)
 
-	_shop_ex_btn = _make_tex_btn("ĐỔI NGAY (200G)", "btn_green.png", Color("#eafff0"), 42.0, 12)
-	_shop_ex_btn.position = Vector2(64, 410)
-	_shop_ex_btn.size = Vector2(232, 42)
-	_shop_ex_btn.pressed.connect(_on_exchange_gems)
-	view.add_child(_shop_ex_btn)
+	_shop_chest_odds_lbl = Label.new()
+	_shop_chest_odds_lbl.position = Vector2(18, 6)
+	_shop_chest_odds_lbl.size = Vector2(216, 42)
+	_shop_chest_odds_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_shop_chest_odds_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_shop_chest_odds_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_shop_chest_odds_lbl.add_theme_font_size_override("font_size", 10)
+	_shop_chest_odds_lbl.add_theme_color_override("font_color", Color("#f2ebf7"))
+	odds_box.add_child(_shop_chest_odds_lbl)
+
+	_shop_open_btn = _make_tex_btn("MỞ RƯƠNG (30 GEM)", "btn_gold.png", Color("#fff9e6"), 46.0, 12)
+	_shop_open_btn.position = Vector2(64, 354)
+	_shop_open_btn.size = Vector2(232, 46)
+	_shop_open_btn.pressed.connect(_on_open_selected_chest)
+	view.add_child(_shop_open_btn)
 
 	_shop_status_lbl = Label.new()
 	_shop_status_lbl.text = ""
-	_shop_status_lbl.position = Vector2(50, 464)
-	_shop_status_lbl.size = Vector2(260, 44)
+	_shop_status_lbl.position = Vector2(54, 412)
+	_shop_status_lbl.size = Vector2(252, 44)
 	_shop_status_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_shop_status_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_shop_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_shop_status_lbl.add_theme_font_size_override("font_size", 11)
-	_shop_status_lbl.add_theme_color_override("font_color", Color("#7de39f"))
+	_shop_status_lbl.add_theme_color_override("font_color", Color("#ffd859"))
 	view.add_child(_shop_status_lbl)
 
 
 func _build_bottom_nav() -> void:
 	var nav_root: Control = Control.new()
 	nav_root.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	nav_root.offset_top = -74.0
+	nav_root.offset_top = -72.0
 	nav_root.offset_bottom = 0.0
 	add_child(nav_root)
-
-	var trim: ColorRect = ColorRect.new()
-	trim.color = Color("#d9a441")
-	trim.position = Vector2(0, 0)
-	trim.size = Vector2(360, 2)
-	nav_root.add_child(trim)
 
 	var slot_w: float = 72.0
 	var wood_tex: Texture2D = _load_tex(UI_DIR + "exact_tab_slot_wood.png")
@@ -782,7 +1069,7 @@ func _build_bottom_nav() -> void:
 		slot_rect.texture = wood_tex
 		slot_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		slot_rect.stretch_mode = TextureRect.STRETCH_SCALE
-		slot_rect.position = Vector2(x0, 2.0)
+		slot_rect.position = Vector2(x0, 0.0)
 		slot_rect.size = Vector2(slot_w, 72.0)
 		nav_root.add_child(slot_rect)
 		_tab_glows[k] = slot_rect
@@ -791,7 +1078,7 @@ func _build_bottom_nav() -> void:
 		ic.texture_normal = _load_tex(UI_DIR + str(TAB_ICON_FILES[k]))
 		ic.ignore_texture_size = true
 		ic.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
-		ic.position = Vector2(x0 + 15.0, 5.0)
+		ic.position = Vector2(x0 + 15.0, 3.0)
 		ic.size = Vector2(42.0, 42.0)
 		ic.focus_mode = Control.FOCUS_NONE
 		ic.pressed.connect(func(): _switch_tab(k))
@@ -800,7 +1087,7 @@ func _build_bottom_nav() -> void:
 
 		var lbl: Label = Label.new()
 		lbl.text = PlayerProfile.tr_text("tab_" + k)
-		lbl.position = Vector2(x0, 49.0)
+		lbl.position = Vector2(x0, 47.0)
 		lbl.size = Vector2(slot_w, 22.0)
 		lbl.clip_text = true
 		lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -828,26 +1115,39 @@ func _build_info_modal() -> void:
 	frame.size = Vector2(304, 310)
 	_info_modal.add_child(frame)
 
-	_info_title = Label.new()
-	_info_title.position = Vector2(46, 198)
-	_info_title.size = Vector2(268, 26)
-	_info_title.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	_info_title.add_theme_font_size_override("font_size", 14)
-	_info_title.add_theme_color_override("font_color", Color("#ffd859"))
-	_info_modal.add_child(_info_title)
+	_info_title = _make_section_title(_info_modal, Vector2(60, 180), Vector2(240, 30), 11)
+
+	_info_icon_box = Panel.new()
+	_info_icon_box.position = Vector2(148, 214)
+	_info_icon_box.size = Vector2(64, 64)
+	_info_icon_box.visible = false
+	_info_icon_box.add_theme_stylebox_override("panel", _make_box_style(Color("#151020"), Color("#ffd859"), 2, 6))
+	_info_modal.add_child(_info_icon_box)
+
+	_info_icon_rect = TextureRect.new()
+	_info_icon_rect.position = Vector2(8, 8)
+	_info_icon_rect.size = Vector2(48, 48)
+	_info_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_info_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_info_icon_box.add_child(_info_icon_rect)
+
+	var body_panel: PanelContainer = PanelContainer.new()
+	body_panel.position = Vector2(60, 282)
+	body_panel.size = Vector2(240, 52)
+	body_panel.add_theme_stylebox_override("panel", _make_box_style(Color(0.08, 0.06, 0.13, 0.94), Color("#5c4b70"), 2, 5))
+	_info_modal.add_child(body_panel)
 
 	_info_body = Label.new()
-	_info_body.position = Vector2(58, 236)
-	_info_body.size = Vector2(244, 96)
 	_info_body.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_info_body.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 	_info_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_info_body.add_theme_font_size_override("font_size", 11)
+	_info_body.add_theme_font_size_override("font_size", 10)
 	_info_body.add_theme_color_override("font_color", Color("#f2ebf7"))
-	_info_modal.add_child(_info_body)
+	body_panel.add_child(_info_body)
 
-	_info_action_btn = _make_tex_btn("NHẬN", "btn_gold.png", Color("#fff9e6"), 40.0, 12)
-	_info_action_btn.position = Vector2(74, 344)
-	_info_action_btn.size = Vector2(212, 40)
+	_info_action_btn = _make_tex_btn("NHẬN", "btn_gold.png", Color("#fff9e6"), 36.0, 11)
+	_info_action_btn.position = Vector2(74, 336)
+	_info_action_btn.size = Vector2(212, 36)
 	_info_action_btn.pressed.connect(func():
 		if _info_action_cb.is_valid():
 			_info_action_cb.call()
@@ -855,9 +1155,20 @@ func _build_info_modal() -> void:
 	)
 	_info_modal.add_child(_info_action_btn)
 
-	_info_close_btn = _make_tex_btn("ĐÓNG", "btn_slate.png", Color("#f2ebf7"), 34.0, 11)
-	_info_close_btn.position = Vector2(114, 394)
-	_info_close_btn.size = Vector2(132, 34)
+	_info_second_btn = _make_tex_btn("BÁN", "btn_slate.png", Color("#ffd859"), 34.0, 10)
+	_info_second_btn.visible = false
+	_info_second_btn.position = Vector2(74, 376)
+	_info_second_btn.size = Vector2(212, 34)
+	_info_second_btn.pressed.connect(func():
+		if _info_second_cb.is_valid():
+			_info_second_cb.call()
+		_info_modal.visible = false
+	)
+	_info_modal.add_child(_info_second_btn)
+
+	_info_close_btn = _make_tex_btn("ĐÓNG", "btn_slate.png", Color("#f2ebf7"), 32.0, 10)
+	_info_close_btn.position = Vector2(114, 416)
+	_info_close_btn.size = Vector2(132, 32)
 	_info_close_btn.pressed.connect(func(): _info_modal.visible = false)
 	_info_modal.add_child(_info_close_btn)
 
@@ -958,6 +1269,67 @@ func _build_leaderboard_overlay() -> void:
 	_rank_overlay.add_child(_rank_close_btn)
 
 
+func _build_wheel_modal() -> void:
+	_wheel_modal = ColorRect.new()
+	_wheel_modal.visible = false
+	_wheel_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_wheel_modal.color = Color(0, 0, 0, 0.78)
+	add_child(_wheel_modal)
+
+	var frame: TextureRect = TextureRect.new()
+	frame.texture = _load_tex(UI_DIR + "ui_login_panel.png")
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.stretch_mode = TextureRect.STRETCH_SCALE
+	frame.position = Vector2(22, 92)
+	frame.size = Vector2(316, 444)
+	_wheel_modal.add_child(frame)
+
+	var wtitle: Label = _make_section_title(_wheel_modal, Vector2(60, 118), Vector2(240, 32), 12)
+	wtitle.text = "VÒNG QUAY KIM CƯƠNG"
+
+	_wheel_rect = TextureRect.new()
+	_wheel_rect.texture = _load_tex(UI_DIR + "shop_gem_wheel.png")
+	_wheel_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_wheel_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_wheel_rect.position = Vector2(78, 164)
+	_wheel_rect.size = Vector2(204, 204)
+	_wheel_rect.pivot_offset = Vector2(102, 102)
+	_wheel_modal.add_child(_wheel_rect)
+
+	var ptr: TextureRect = TextureRect.new()
+	ptr.texture = _load_tex(UI_DIR + "shop_wheel_pointer.png")
+	ptr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ptr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ptr.position = Vector2(162, 148)
+	ptr.size = Vector2(36, 48)
+	ptr.z_index = 10
+	_wheel_modal.add_child(ptr)
+
+	_wheel_status_lbl = Label.new()
+	_wheel_status_lbl.position = Vector2(46, 376)
+	_wheel_status_lbl.size = Vector2(268, 34)
+	_wheel_status_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_wheel_status_lbl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_wheel_status_lbl.add_theme_font_size_override("font_size", 11)
+	_wheel_status_lbl.add_theme_color_override("font_color", Color("#80f0ff"))
+	_wheel_modal.add_child(_wheel_status_lbl)
+
+	_wheel_spin_btn = _make_tex_btn("QUAY NGAY", "btn_gold.png", Color("#fff9e6"), 40.0, 12)
+	_wheel_spin_btn.position = Vector2(68, 414)
+	_wheel_spin_btn.size = Vector2(224, 40)
+	_wheel_spin_btn.pressed.connect(_start_wheel_spin)
+	_wheel_modal.add_child(_wheel_spin_btn)
+
+	_wheel_close_btn = _make_tex_btn("ĐÓNG", "btn_slate.png", Color("#f2ebf7"), 34.0, 11)
+	_wheel_close_btn.position = Vector2(110, 460)
+	_wheel_close_btn.size = Vector2(140, 34)
+	_wheel_close_btn.pressed.connect(func():
+		if not _wheel_spinning:
+			_wheel_modal.visible = false
+	)
+	_wheel_modal.add_child(_wheel_close_btn)
+
+
 func _switch_tab(tab_key: String) -> void:
 	_current_tab = tab_key
 	for k in _tab_views.keys():
@@ -971,7 +1343,7 @@ func _switch_tab(tab_key: String) -> void:
 		slot_rect.texture = gold_tex if active else wood_tex
 		if _tab_icons.has(k):
 			var ic_btn: TextureButton = _tab_icons[k]
-			ic_btn.position.y = 568.0 if active else 571.0
+			ic_btn.position.y = 0.0 if active else 3.0
 		var l: Label = _tab_labels[k]
 		l.add_theme_color_override("font_color", Color("#fff6d9"))
 		l.add_theme_color_override("font_outline_color", Color("#000000"))
@@ -980,9 +1352,7 @@ func _switch_tab(tab_key: String) -> void:
 
 
 func _weapon_prefix() -> String:
-	if PlayerProfile.hero_class == "mage" or PlayerProfile.hero_class == "necromancer":
-		return "staff"
-	return "sword"
+	return PlayerProfile.get_weapon_prefix()
 
 
 func _tier_for_level(lv: int) -> int:
@@ -1009,7 +1379,12 @@ func _cost_for_level(lv: int) -> int:
 
 
 func _change_biome(dir: int) -> void:
-	PlayerProfile.selected_biome = posmod(PlayerProfile.selected_biome + dir, 5)
+	var max_ch: int = clampi(PlayerProfile.unlocked_chapter, 0, 4)
+	if max_ch <= 0:
+		PlayerProfile.selected_biome = 0
+		_refresh_all()
+		return
+	PlayerProfile.selected_biome = posmod(PlayerProfile.selected_biome + dir, max_ch + 1)
 	PlayerProfile.save_profile()
 	_refresh_all()
 
@@ -1045,18 +1420,15 @@ func _refresh_all() -> void:
 		var tlbl: Label = _tab_labels[tk]
 		tlbl.text = PlayerProfile.tr_text("tab_" + str(tk))
 
-	_play_btn.text = PlayerProfile.tr_text("battle")
+	var battle_btn_file: String = "exact_battle_btn_en.png" if PlayerProfile.language == "en" else "exact_battle_btn_vi.png"
+	_play_btn.texture_normal = _load_tex(UI_DIR + battle_btn_file)
 	_stage_lbl.text = PlayerProfile.tr_text("biome_%d" % posmod(PlayerProfile.selected_biome, 5))
 	_hero_tab_title.text = PlayerProfile.tr_text("hero_title")
-	_hero_change_btn.text = PlayerProfile.tr_text("change_class")
 	_inv_title.text = PlayerProfile.tr_text("bag_title")
-	_inv_forge_btn.text = PlayerProfile.tr_text("go_forge")
 	_forge_title.text = PlayerProfile.tr_text("forge_title")
 	_forge_note_lbl.text = PlayerProfile.tr_text("forge_note")
 	_shop_title.text = PlayerProfile.tr_text("shop_title")
-	_shop_pull_btn.text = PlayerProfile.tr_text("open_chest")
-	_shop_ex_lbl.text = PlayerProfile.tr_text("exchange_lbl")
-	_shop_ex_btn.text = PlayerProfile.tr_text("exchange_btn")
+	_refresh_shop_chest_ui()
 	_info_close_btn.text = PlayerProfile.tr_text("close_btn")
 	_rank_title.text = PlayerProfile.tr_text("top_rank")
 	_rank_close_btn.text = PlayerProfile.tr_text("close_btn")
@@ -1075,8 +1447,15 @@ func _refresh_all() -> void:
 	_dot_afk.visible = not PlayerProfile.afk_claimed
 
 	var sf: SpriteFrames = SpriteFrames.new()
-	SpriteHelper.add_strip_anim(sf, "idle", "res://assets/sprites/heroes/%s_idle.png" % cls_id, 64, 7.5, true)
-	SpriteHelper.add_strip_anim(sf, "attack", "res://assets/sprites/heroes/%s_attack.png" % cls_id, 64, 13.0, false)
+	var t_idle: String = "res://assets/sprites/heroes/%s_t%d_idle.png" % [cls_id, tier]
+	var t_atk: String = "res://assets/sprites/heroes/%s_t%d_attack.png" % [cls_id, tier]
+	var has_baked_weapon: bool = ResourceLoader.exists(t_idle)
+	if has_baked_weapon:
+		SpriteHelper.add_strip_anim(sf, "idle", t_idle, 72, 7.5, true)
+		SpriteHelper.add_strip_anim(sf, "attack", t_atk, 72, 13.0, false)
+	else:
+		SpriteHelper.add_strip_anim(sf, "idle", "res://assets/sprites/heroes/%s_idle.png" % cls_id, 64, 7.5, true)
+		SpriteHelper.add_strip_anim(sf, "attack", "res://assets/sprites/heroes/%s_attack.png" % cls_id, 64, 13.0, false)
 	if _home_hero_sprite:
 		_home_hero_sprite.sprite_frames = sf
 		if sf.has_animation("idle") and sf.get_frame_count("idle") > 0:
@@ -1088,27 +1467,115 @@ func _refresh_all() -> void:
 
 	var w_prefix: String = _weapon_prefix()
 	var weapon_tex: Texture2D = _load_tex("res://assets/sprites/weapons/%s_t%d.png" % [w_prefix, tier])
-	_home_weapon_sprite.visible = true
+	_home_weapon_sprite.visible = not has_baked_weapon
 	_home_weapon_sprite.texture = weapon_tex
-	_inv_weapon_rect.texture = weapon_tex
-	var w_name_en: String = "EMBER STAFF" if w_prefix == "staff" else "HERO BLADE"
-	var w_name_vi: String = "TRƯỢNG HỎA DIỆM" if w_prefix == "staff" else "KIẾM ANH HÙNG"
-	if PlayerProfile.language == "en":
-		_inv_weapon_lbl.text = "%s +%d\nTier: %d / 5\nPower: +%d CP" % [
-			w_name_en, PlayerProfile.weapon_level, tier, PlayerProfile.weapon_level * 85
-		]
-		_hero_stats_lbl.text = "Name: %s\nClass: %s\nCP: %d  |  Weapon: +%d\nHP: %d  |  Best: W%d  x%d\nPassive: %s" % [
-			PlayerProfile.hero_name, str(cd["name"]), cp, PlayerProfile.weapon_level, int(cd["hp"]), PlayerProfile.best_wave, PlayerProfile.max_combo, str(cd["passive"])
-		]
+
+	# Update Pixel Aura under hero feet (Tier 2 Frost, Tier 3 Fire, Tier 4-5 Holy)
+	var aura_tier: int = PlayerProfile.get_aura_tier()
+	if _home_aura_sprite:
+		if aura_tier >= 2:
+			var aura_path: String = "res://assets/sprites/vfx/aura_t2_frost.png"
+			if aura_tier == 3:
+				aura_path = "res://assets/sprites/vfx/aura_t3_fire.png"
+			elif aura_tier >= 4:
+				aura_path = "res://assets/sprites/vfx/aura_t4_holy.png"
+			var asf: SpriteFrames = SpriteFrames.new()
+			SpriteHelper.add_strip_anim(asf, "loop", aura_path, 64, 8.0, true)
+			_home_aura_sprite.sprite_frames = asf
+			if asf.has_animation("loop") and asf.get_frame_count("loop") > 0:
+				_home_aura_sprite.play("loop")
+				_home_aura_sprite.visible = true
+			else:
+				_home_aura_sprite.visible = false
+		else:
+			_home_aura_sprite.visible = false
+
+	# Update 6-slot equipment icons & labels
+	var en_lang: bool = (PlayerProfile.language == "en")
+	if _inv_gear_icons.has("weapon"):
+		var w_ic: TextureRect = _inv_gear_icons["weapon"]
+		w_ic.texture = weapon_tex
+		var w_lb: Label = _inv_gear_lbls["weapon"]
+		w_lb.text = ("Wpn +%d" % PlayerProfile.weapon_level) if en_lang else ("VK +%d" % PlayerProfile.weapon_level)
+	var slot_names_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây"}
+	var slot_names_en: Dictionary = {"helmet": "Helm", "armor": "Armor", "boots": "Boots", "ring": "Ring", "amulet": "Amulet"}
+	for sid in ["helmet", "armor", "boots", "ring", "amulet"]:
+		var gt: int = clampi(int(PlayerProfile.equipped_gear.get(sid, 1)), 1, 5)
+		var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [sid, gt]
+		if sid == "helmet" or sid == "armor" or sid == "boots":
+			g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [cls_id, sid, gt]
+		if _inv_gear_icons.has(sid):
+			var g_ic: TextureRect = _inv_gear_icons[sid]
+			g_ic.texture = _load_tex(g_path)
+			var g_lb: Label = _inv_gear_lbls[sid]
+			var sname: String = str(slot_names_en[sid]) if en_lang else str(slot_names_vi[sid])
+			g_lb.text = "%s T%d" % [sname, gt]
+
+	# Update 5 compact Rune slots beneath equipped gear (empty until discovered)
+	for rid in PlayerProfile.RUNE_ORDER:
+		var rid_s: String = str(rid)
+		var owned: bool = PlayerProfile.owned_runes.has(rid_s)
+		var rbtn: Button = _inv_rune_btns[rid_s]
+		var r_ic: TextureRect = _inv_rune_icons[rid_s]
+		var rinfo: Dictionary = PlayerProfile.RUNE_DATA.get(rid_s, PlayerProfile.RUNE_DATA["fire"])
+		var fixed_key: String = str(rinfo["key"])
+		var equipped: bool = owned and PlayerProfile.equipped_runes.has(fixed_key)
+		rbtn.disabled = not owned
+		r_ic.visible = owned
+		if owned:
+			r_ic.texture = _load_tex("res://assets/sprites/runes/rune_%s.png" % rid_s)
+			var bcol: Color = Color(str(rinfo["border"])) if equipped else Color("#7d6f96")
+			var bgcol: Color = Color(str(rinfo["bg"])) if equipped else Color("#1c152b")
+			var sb_r: StyleBoxFlat = _make_box_style(bgcol, bcol, 2, 4)
+			rbtn.add_theme_stylebox_override("normal", sb_r)
+			rbtn.add_theme_stylebox_override("hover", sb_r)
+			rbtn.add_theme_stylebox_override("pressed", sb_r)
+		else:
+			var sb_e: StyleBoxFlat = _make_box_style(Color("#151020"), Color("#3e3450"), 2, 4)
+			rbtn.add_theme_stylebox_override("normal", sb_e)
+			rbtn.add_theme_stylebox_override("disabled", sb_e)
+
+	_hero_name_lbl.text = "%s • Lv.%d (%s)" % [PlayerProfile.hero_name, PlayerProfile.hero_level, str(cd["name"])]
+	_hero_cp_val_lbl.text = ("CP %d" % cp) if en_lang else ("Lực chiến: %d" % cp)
+	_refresh_inventory_list(en_lang)
+	if en_lang:
+		_hero_stat_wpn_lbl.text = "Weapon: +%d (T%d)" % [PlayerProfile.weapon_level, tier]
+		_hero_stat_hp_lbl.text = "HP: %d" % int(cd["hp"])
+		_hero_stat_wave_lbl.text = "Best: Wave %d" % PlayerProfile.best_wave
+		_hero_stat_combo_lbl.text = "Max Combo: x%d" % PlayerProfile.max_combo
+		_hero_passive_title_lbl.text = "CLASS PASSIVE"
+		_hero_passive_body_lbl.text = str(cd["passive"])
 	else:
-		_inv_weapon_lbl.text = "%s +%d\nBậc tiến hóa: %d / 5\nLực chiến: +%d CP" % [
-			w_name_vi, PlayerProfile.weapon_level, tier, PlayerProfile.weapon_level * 85
-		]
-		_hero_stats_lbl.text = "Tên: %s\nHệ: %s\nCP: %d  |  Vũ khí: +%d\nHP: %d  |  Kỷ lục: W%d  x%d\nNội tại: %s" % [
-			PlayerProfile.hero_name, str(cd["name"]), cp, PlayerProfile.weapon_level, int(cd["hp"]), PlayerProfile.best_wave, PlayerProfile.max_combo, str(cd["passive"])
-		]
+		_hero_stat_wpn_lbl.text = "Vũ khí: +%d (B%d)" % [PlayerProfile.weapon_level, tier]
+		_hero_stat_hp_lbl.text = "Sinh lực: %d HP" % int(cd["hp"])
+		_hero_stat_wave_lbl.text = "Kỷ lục: Wave %d" % PlayerProfile.best_wave
+		_hero_stat_combo_lbl.text = "Combo: x%d" % PlayerProfile.max_combo
+		_hero_passive_title_lbl.text = "NỘI TẠI HỆ"
+		_hero_passive_body_lbl.text = str(cd["passive"])
 
 	_forge_staff_rect.texture = weapon_tex
+	if _forge_enhance_vfx:
+		var wlv: int = PlayerProfile.weapon_level
+		var enh_path: String = ""
+		if wlv >= 13:
+			enh_path = "res://assets/sprites/vfx/vfx_enhance_p13.png"
+		elif wlv >= 10:
+			enh_path = "res://assets/sprites/vfx/vfx_enhance_p10.png"
+		elif wlv >= 7:
+			enh_path = "res://assets/sprites/vfx/vfx_enhance_p7.png"
+		elif wlv >= 4:
+			enh_path = "res://assets/sprites/vfx/vfx_enhance_p4.png"
+		if not enh_path.is_empty() and ResourceLoader.exists(enh_path):
+			var esf: SpriteFrames = SpriteFrames.new()
+			SpriteHelper.add_strip_anim(esf, "loop", enh_path, 48, 8.0, true)
+			_forge_enhance_vfx.sprite_frames = esf
+			if esf.has_animation("loop") and esf.get_frame_count("loop") > 0:
+				_forge_enhance_vfx.play("loop")
+				_forge_enhance_vfx.visible = true
+			else:
+				_forge_enhance_vfx.visible = false
+		else:
+			_forge_enhance_vfx.visible = false
 	_forge_level_lbl.text = "+%d  (Tier %d/5)" % [PlayerProfile.weapon_level, tier]
 	if PlayerProfile.weapon_level >= 15:
 		_forge_info_lbl.text = "MAX (+15)!"
@@ -1163,48 +1630,157 @@ func _on_enhance_pressed() -> void:
 	_refresh_all()
 
 
-func _on_gacha_pull() -> void:
-	if PlayerProfile.gems < 50:
-		_shop_status_lbl.text = "Need 50 Gems!" if PlayerProfile.language == "en" else "Cần 50 Kim Cương!"
-		_shop_status_lbl.add_theme_color_override("font_color", Color("#ff8a80"))
-		return
-	PlayerProfile.gems -= 50
-	if _gacha_chest_sprite and _gacha_chest_sprite.sprite_frames.has_animation("open"):
-		_gacha_chest_sprite.stop()
-		_gacha_chest_sprite.play("open")
+func _cycle_shop_chest(dir: int) -> void:
+	_shop_chest_idx = posmod(_shop_chest_idx + dir, 3)
+	_refresh_shop_chest_ui()
 
-	var r: int = randi_range(1, 100)
-	if r <= 15 and PlayerProfile.weapon_level < 15:
-		PlayerProfile.weapon_level += 1
-		PlayerProfile.weapon_tier = _tier_for_level(PlayerProfile.weapon_level)
-		_shop_status_lbl.text = "★ JACKPOT! +%d!" % PlayerProfile.weapon_level
-		_shop_status_lbl.add_theme_color_override("font_color", Color("#ffd859"))
-	elif r <= 70:
-		var gold_gain: int = randi_range(300, 600)
-		PlayerProfile.total_gold += gold_gain
-		_shop_status_lbl.text = "+%d Gold!" % gold_gain
-		_shop_status_lbl.add_theme_color_override("font_color", Color("#7de39f"))
+
+func _refresh_shop_chest_ui() -> void:
+	var en: bool = (PlayerProfile.language == "en")
+	var chests: Array = [
+		{"id": "common", "cost": 30, "vi": "RƯƠNG THƯỜNG", "en": "COMMON CHEST", "odds_vi": "55% T1 • 35% T2 • 10% T3", "odds_en": "55% T1 • 35% T2 • 10% T3", "col": Color("#b8d4ff"), "tint": Color(0.85, 0.92, 1.0, 1.0)},
+		{"id": "epic", "cost": 80, "vi": "RƯƠNG SỬ THI", "en": "EPIC CHEST", "odds_vi": "45% T2 • 40% T3 • 15% T4", "odds_en": "45% T2 • 40% T3 • 15% T4", "col": Color("#d98cff"), "tint": Color(1.0, 0.88, 1.12, 1.0)},
+		{"id": "mythic", "cost": 180, "vi": "RƯƠNG THẦN THOẠI", "en": "MYTHIC CHEST", "odds_vi": "35% T3 • 45% T4 • 20% T5", "odds_en": "35% T3 • 45% T4 • 20% T5", "col": Color("#ffd859"), "tint": Color(1.18, 1.06, 0.72, 1.0)}
+	]
+	var c: Dictionary = chests[_shop_chest_idx]
+	if _shop_chest_name_lbl:
+		_shop_chest_name_lbl.text = str(c["en"]) if en else str(c["vi"])
+		_shop_chest_name_lbl.add_theme_color_override("font_color", c["col"])
+	if _shop_chest_odds_lbl:
+		_shop_chest_odds_lbl.text = str(c["odds_en"]) if en else str(c["odds_vi"])
+	if _shop_open_btn:
+		var cost: int = int(c["cost"])
+		_shop_open_btn.text = ("OPEN CHEST (%d GEM)" % cost) if en else ("MỞ RƯƠNG (%d GEM)" % cost)
+	if _shop_chest_rect:
+		_shop_chest_rect.texture = _load_tex(UI_DIR + ("chest_%s.png" % str(c["id"])))
+
+
+func _on_open_selected_chest() -> void:
+	var ids: Array = ["common", "epic", "mythic"]
+	var costs: Array = [30, 80, 180]
+	_on_gacha_pull(str(ids[_shop_chest_idx]), int(costs[_shop_chest_idx]))
+
+
+func _on_gacha_pull(chest_type: String, cost: int) -> void:
+	var en: bool = (PlayerProfile.language == "en")
+	if PlayerProfile.gems < cost:
+		var left: int = PlayerProfile.get_remaining_ad_spins()
+		if left > 0:
+			var t_str: String = "NOT ENOUGH GEMS!" if en else "KHÔNG ĐỦ KIM CƯƠNG!"
+			var b_str: String = (
+				"Need %d Gems (Have: %d).\nWatch an ad to spin the Gem Wheel!\n(%d/3 free spins left today)" % [cost, PlayerProfile.gems, left]
+				if en else
+				"Cần %d Kim Cương (Hiện có: %d).\nXem quảng cáo để quay Vòng Quay Gem!\n(Còn %d/3 lượt miễn phí hôm nay)" % [cost, PlayerProfile.gems, left]
+			)
+			_show_modal(t_str, b_str, "SPIN GEM WHEEL" if en else "NHẬN GEM (VÒNG QUAY)", _on_spin_gem_wheel)
+		else:
+			_show_modal(
+				"NOT ENOUGH GEMS!" if en else "KHÔNG ĐỦ KIM CƯƠNG!",
+				"Daily free Gem spins used (3/3).\nCome back tomorrow!" if en else "Bạn đã dùng hết 3/3 lượt quay Gem hôm nay.\nQuay lại vào ngày mai nhé!",
+				"", Callable(), false
+			)
+		return
+	PlayerProfile.gems -= cost
+	if _shop_chest_rect:
+		var tw: Tween = create_tween()
+		tw.tween_property(_shop_chest_rect, "scale", Vector2(1.16, 1.16), 0.08)
+		tw.tween_property(_shop_chest_rect, "scale", Vector2(1.0, 1.0), 0.14)
+
+	var item: Dictionary = PlayerProfile.generate_gear_for_chest(chest_type)
+	PlayerProfile.inventory_items.append(item)
+	PlayerProfile.cloud_add_item(item)
+	var slot_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây"}
+	var icls: String = str(item.get("hero_class", "any"))
+	var cls_txt: String = "Mọi hệ" if icls == "any" else str(PlayerProfile.get_class_data(icls)["name"])
+	var sname: String = str(slot_vi.get(str(item["slot"]), "Đồ"))
+	var tier: int = int(item["tier"])
+	var rar: String = PlayerProfile.get_rarity_name(tier, en)
+	var tier_cols: Array = [Color("#e6e0f0"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
+	_shop_status_lbl.text = "★ %s T%d (%s)\n%s • Lv.%d ★" % [sname, tier, rar, cls_txt, int(item["req_level"])]
+	_shop_status_lbl.add_theme_color_override("font_color", tier_cols[clampi(tier - 1, 0, 4)])
+	PlayerProfile.save_profile()
+	PlayerProfile.sync_to_cloud()
+	_refresh_all()
+
+
+func _on_spin_gem_wheel() -> void:
+	if not _wheel_modal:
+		return
+	var left: int = PlayerProfile.get_remaining_ad_spins()
+	var en: bool = (PlayerProfile.language == "en")
+	_wheel_status_lbl.text = ("Spins left today: %d/3" % left) if en else ("Lượt quay miễn phí hôm nay: %d/3" % left)
+	_wheel_status_lbl.add_theme_color_override("font_color", Color("#80f0ff"))
+	_wheel_spin_btn.disabled = (left <= 0)
+	_wheel_spin_btn.text = ("SPIN NOW (%d/3)" % left) if en else ("QUAY NGAY (%d/3)" % left)
+	_wheel_modal.visible = true
+
+
+func _start_wheel_spin() -> void:
+	if _wheel_spinning:
+		return
+	if not PlayerProfile.consume_ad_spin():
+		return
+	_wheel_spinning = true
+	_wheel_spin_btn.disabled = true
+	_wheel_close_btn.disabled = true
+
+	# Clockwise wedge order on new full shop_gem_wheel.png: [25, 15, 40, 20, 60, 30, 100, 10]
+	# Strictly decreasing probabilities (sum = 1000):
+	# 10(34%), 15(26%), 20(18%), 25(12%), 30(5%), 40(3%), 60(1.5%), 100(0.5%)
+	var roll: int = randi_range(1, 1000)
+	var reward: int = 10
+	var wedge_idx: int = 7
+	if roll <= 340:
+		reward = 10; wedge_idx = 7
+	elif roll <= 600:
+		reward = 15; wedge_idx = 1
+	elif roll <= 780:
+		reward = 20; wedge_idx = 3
+	elif roll <= 900:
+		reward = 25; wedge_idx = 0
+	elif roll <= 950:
+		reward = 30; wedge_idx = 5
+	elif roll <= 980:
+		reward = 40; wedge_idx = 2
+	elif roll <= 995:
+		reward = 60; wedge_idx = 4
 	else:
-		PlayerProfile.gems += 80
-		_shop_status_lbl.text = "+80 Gems!"
-		_shop_status_lbl.add_theme_color_override("font_color", Color("#80e5ff"))
-	PlayerProfile.save_profile()
-	PlayerProfile.sync_to_cloud()
-	_refresh_all()
+		reward = 100; wedge_idx = 6
+
+	var target_mod: float = fposmod(360.0 - (float(wedge_idx) * 45.0 + 22.5), 360.0)
+	var cur_rot: float = fposmod(_wheel_rect.rotation_degrees, 360.0)
+	_wheel_rect.rotation_degrees = cur_rot
+	var end_rot: float = 5.0 * 360.0 + target_mod
+
+	var en: bool = (PlayerProfile.language == "en")
+	_wheel_status_lbl.text = "Spinning..." if en else "Đang quay..."
+	_wheel_status_lbl.add_theme_color_override("font_color", Color("#ffd859"))
+
+	var tw: Tween = create_tween()
+	tw.set_trans(Tween.TRANS_QUART)
+	tw.set_ease(Tween.EASE_OUT)
+	tw.tween_property(_wheel_rect, "rotation_degrees", end_rot, 3.2)
+	tw.tween_callback(func():
+		_wheel_spinning = false
+		_wheel_close_btn.disabled = false
+		PlayerProfile.gems += reward
+		PlayerProfile.save_profile()
+		PlayerProfile.sync_to_cloud()
+		var left: int = PlayerProfile.get_remaining_ad_spins()
+		_wheel_spin_btn.disabled = (left <= 0)
+		_wheel_spin_btn.text = ("SPIN NOW (%d/3)" % left) if en else ("QUAY NGAY (%d/3)" % left)
+		_wheel_status_lbl.text = ("★ WON +%d GEMS! ★" % reward) if en else ("★ CHÚC MỪNG! +%d KIM CƯƠNG! ★" % reward)
+		_wheel_status_lbl.add_theme_color_override("font_color", Color("#7de39f"))
+		_shop_status_lbl.text = ("★ +%d GEMS! ★" % reward) if en else ("★ VÒNG QUAY: +%d KIM CƯƠNG! ★" % reward)
+		_refresh_all()
+	)
 
 
-func _on_exchange_gems() -> void:
-	if PlayerProfile.total_gold < 200:
-		_shop_status_lbl.text = "Need 200 Gold!" if PlayerProfile.language == "en" else "Cần 200 Vàng!"
-		_shop_status_lbl.add_theme_color_override("font_color", Color("#ff8a80"))
-		return
-	PlayerProfile.total_gold -= 200
-	PlayerProfile.gems += 50
-	_shop_status_lbl.text = "+50 Gems!"
-	_shop_status_lbl.add_theme_color_override("font_color", Color("#80e5ff"))
-	PlayerProfile.save_profile()
-	PlayerProfile.sync_to_cloud()
-	_refresh_all()
+func _set_modal_icon(tex_path: String, border_col: Color) -> void:
+	if _info_icon_box and _info_icon_rect:
+		_info_icon_rect.texture = _load_tex(tex_path)
+		_info_icon_box.add_theme_stylebox_override("panel", _make_box_style(Color("#151020"), border_col, 2, 6))
+		_info_icon_box.visible = true
 
 
 func _show_modal(title: String, body: String, action_txt: String, cb: Callable, show_action: bool = true) -> void:
@@ -1213,6 +1789,24 @@ func _show_modal(title: String, body: String, action_txt: String, cb: Callable, 
 	_info_action_btn.visible = show_action
 	_info_action_btn.text = action_txt
 	_info_action_cb = cb
+	if _info_second_btn:
+		_info_second_btn.visible = false
+	if _info_icon_box:
+		_info_icon_box.visible = false
+	_info_modal.visible = true
+
+
+func _show_modal_dual(title: String, body: String, a1_txt: String, cb1: Callable, a2_txt: String, cb2: Callable) -> void:
+	_info_title.text = title
+	_info_body.text = body
+	_info_action_btn.visible = true
+	_info_action_btn.text = a1_txt
+	_info_action_cb = cb1
+	_info_second_btn.visible = true
+	_info_second_btn.text = a2_txt
+	_info_second_cb = cb2
+	if _info_icon_box:
+		_info_icon_box.visible = false
 	_info_modal.visible = true
 
 
