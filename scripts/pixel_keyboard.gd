@@ -39,12 +39,42 @@ var _ult_button: Button
 var _ult_ready: bool = false
 var _ult_charge: float = 0.0
 var _pulse_time: float = 0.0
+var _is_mobile: bool = false
+var _key_popup: PanelContainer = null
+var _key_popup_label: Label = null
+var _key_popup_timer: float = 0.0
 
 
 func _ready() -> void:
+	_is_mobile = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
 	_build_styles()
 	_build_ui()
+	_build_key_popup()
 	set_process(true)
+
+
+func get_recommended_height(vh: float) -> float:
+	if _is_mobile or vh >= 740.0:
+		if vh >= 760.0:
+			return 242.0
+		if vh >= 690.0:
+			return 226.0
+	return 210.0
+
+
+func get_recommended_bottom_margin(vh: float) -> float:
+	var is_mob: bool = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios")
+	if not is_mob:
+		return 0.0
+	var win_size: Vector2i = DisplayServer.window_get_size()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var margin_px: float = 0.0
+	if win_size.y > 0 and safe.size.y > 0:
+		var bottom_inset_px: int = maxi(0, win_size.y - (safe.position.y + safe.size.y))
+		margin_px = float(bottom_inset_px) * (vh / float(win_size.y))
+	if margin_px < 10.0 and vh >= 720.0:
+		margin_px = 14.0
+	return clampf(margin_px, 0.0, 44.0)
 
 
 func _process(delta: float) -> void:
@@ -54,6 +84,11 @@ func _process(delta: float) -> void:
 		_ult_button.modulate = Color(glow, glow, 0.92, 1.0)
 	elif _ult_button:
 		_ult_button.modulate = Color(1, 1, 1, 1)
+
+	if _key_popup_timer > 0.0:
+		_key_popup_timer -= delta
+		if _key_popup_timer <= 0.0 and _key_popup != null:
+			_key_popup.visible = false
 
 	if _flash_timers.is_empty():
 		return
@@ -133,10 +168,13 @@ func _build_ui() -> void:
 	bg.add_theme_stylebox_override("panel", bg_style)
 	add_child(bg)
 
-	# Recessed stone keybed panel
+	# Recessed stone keybed panel (auto-stretches to any keyboard height)
 	var bed: Panel = Panel.new()
-	bed.position = Vector2(5, 6)
-	bed.size = Vector2(350, 198)
+	bed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bed.offset_left = 5.0
+	bed.offset_top = 6.0
+	bed.offset_right = -5.0
+	bed.offset_bottom = -6.0
 	var bed_style: StyleBoxFlat = StyleBoxFlat.new()
 	bed_style.bg_color = Color("#1d1624")
 	bed_style.border_color = COLOR_WOOD_INNER
@@ -145,24 +183,12 @@ func _build_ui() -> void:
 	bed.add_theme_stylebox_override("panel", bed_style)
 	add_child(bed)
 
-	# Brass corner rivets (4 corners)
-	var rivets: Array = [Vector2(4, 4), Vector2(348, 4), Vector2(4, 198), Vector2(348, 198)]
-	for rv in rivets:
-		var rp: Vector2 = rv
-		var brass: ColorRect = ColorRect.new()
-		brass.color = COLOR_BRASS
-		brass.position = rp
-		brass.size = Vector2(8, 8)
-		add_child(brass)
-		var glint: ColorRect = ColorRect.new()
-		glint.color = COLOR_BRASS_HI
-		glint.position = rp + Vector2(1, 1)
-		glint.size = Vector2(3, 3)
-		add_child(glint)
-
 	var main_vbox: VBoxContainer = VBoxContainer.new()
-	main_vbox.position = Vector2(5, 8)
-	main_vbox.size = Vector2(350, 194)
+	main_vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	main_vbox.offset_left = 5.0
+	main_vbox.offset_top = 8.0
+	main_vbox.offset_right = -5.0
+	main_vbox.offset_bottom = -8.0
 	main_vbox.add_theme_constant_override("separation", 5)
 	add_child(main_vbox)
 
@@ -236,11 +262,8 @@ func _build_ui() -> void:
 		hbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		rows_vbox.add_child(hbox)
 
+		# Uniform phone-standard QWERTY key width (Gboard/iOS stagger)
 		var key_w: float = 33.0
-		if row_idx == 1:
-			key_w = 36.0
-		elif row_idx == 2:
-			key_w = 44.0
 		for i in range(row_str.length()):
 			var letter: String = row_str[i]
 			var k_norm: StyleBoxFlat = _normal_style
@@ -289,8 +312,48 @@ func _create_key_button(label_text: String, min_w: float, style: StyleBoxFlat, h
 	return btn
 
 
+func _build_key_popup() -> void:
+	_key_popup = PanelContainer.new()
+	_key_popup.visible = false
+	_key_popup.z_index = 20
+	_key_popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_popup.size = Vector2(44.0, 46.0)
+	var st: StyleBoxFlat = StyleBoxFlat.new()
+	st.bg_color = Color("#3a2b4d")
+	st.border_color = COLOR_BRASS_HI
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(6)
+	st.shadow_color = Color(0, 0, 0, 0.55)
+	st.shadow_size = 4
+	_key_popup.add_theme_stylebox_override("panel", st)
+	add_child(_key_popup)
+
+	_key_popup_label = Label.new()
+	_key_popup_label.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
+	_key_popup_label.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
+	_key_popup_label.add_theme_font_size_override("font_size", 24)
+	_key_popup_label.add_theme_color_override("font_color", Color("#ffe596"))
+	_key_popup_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_key_popup.add_child(_key_popup_label)
+
+
+func _show_key_popup(letter: String) -> void:
+	if _key_popup == null or not _buttons.has(letter):
+		return
+	var btn: Button = _buttons[letter]
+	var local_pos: Vector2 = btn.global_position - global_position
+	var px: float = clampf(local_pos.x + (btn.size.x - 44.0) * 0.5, 4.0, 312.0)
+	var py: float = local_pos.y - 50.0
+	_key_popup.position = Vector2(px, py)
+	_key_popup_label.text = letter
+	_key_popup.visible = true
+	_key_popup_timer = 0.14
+
+
 func _on_letter_down(letter: String) -> void:
-	Input.vibrate_handheld(18)
+	if _is_mobile:
+		Input.vibrate_handheld(16)
+	_show_key_popup(letter)
 	highlight_key(letter)
 	emit_signal("key_pressed", letter)
 

@@ -36,6 +36,9 @@ var _time: float = 0.0
 
 func _ready() -> void:
 	AudioManager.play_bgm("lobby")
+	if not PlayerProfile.open_create_on_start and PlayerProfile.has_saved_hero() and not PlayerProfile.is_guest and not PlayerProfile.account_name.is_empty():
+		call_deferred("_auto_enter_lobby")
+		return
 	_selected_class = PlayerProfile.hero_class if not PlayerProfile.hero_class.is_empty() else "mage"
 	_build_background()
 	_build_login_view()
@@ -47,6 +50,10 @@ func _ready() -> void:
 		_on_open_create_pressed()
 	else:
 		_show_login_view()
+
+
+func _auto_enter_lobby() -> void:
+	get_tree().change_scene_to_file("res://scenes/lobby.tscn")
 
 
 func _process(delta: float) -> void:
@@ -253,24 +260,6 @@ func _build_login_view() -> void:
 	var reg_nav_btn: Button = _make_tex_btn("ĐĂNG KÝ TÀI KHOẢN", "btn_purple.png", Color("#fae8ff"), 34.0, 10)
 	reg_nav_btn.pressed.connect(_show_register_view)
 	vbox.add_child(reg_nav_btn)
-
-	_continue_btn = _make_tex_btn("TIẾP TỤC CHƠI", "btn_green.png", Color("#eafff0"), 34.0, 10)
-	_continue_btn.pressed.connect(_on_continue_pressed)
-	vbox.add_child(_continue_btn)
-
-	var bottom_row: HBoxContainer = HBoxContainer.new()
-	bottom_row.add_theme_constant_override("separation", 6)
-	vbox.add_child(bottom_row)
-
-	var guest_btn: Button = _make_tex_btn("KHÁCH", "btn_slate.png", Color("#f2ebf7"), 32.0, 10)
-	guest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	guest_btn.pressed.connect(_on_guest_pressed)
-	bottom_row.add_child(guest_btn)
-
-	var rank_btn: Button = _make_tex_btn("🏆 RANK", "btn_gold.png", Color("#fff9e6"), 32.0, 10)
-	rank_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rank_btn.pressed.connect(_open_leaderboard)
-	bottom_row.add_child(rank_btn)
 
 	var footer: Label = Label.new()
 	footer.text = "Supabase Cloud • Fantasy Typing Pixel RPG"
@@ -555,14 +544,6 @@ func _show_login_view() -> void:
 	_register_panel.visible = false
 	_create_panel.visible = false
 	_login_status.text = ""
-	if PlayerProfile.has_saved_hero():
-		var cd: Dictionary = PlayerProfile.get_class_data(PlayerProfile.hero_class)
-		_continue_btn.visible = true
-		var tag: String = "Online" if not PlayerProfile.is_guest else "Khách"
-		_continue_btn.text = "TIẾP TỤC: %s (%s)" % [PlayerProfile.hero_name, tag]
-		_continue_btn.tooltip_text = str(cd["name"])
-	else:
-		_continue_btn.visible = false
 
 
 func _show_register_view() -> void:

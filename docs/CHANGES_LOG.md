@@ -82,3 +82,61 @@
 ### 3. Database Quan Hệ Supabase (`docs/supabase_schema_v2.sql`)
 - Tách chuẩn hóa thành 4 bảng có khóa ngoại & index: `players`, `player_items`, `player_runes`, `auction_listings`.
 - Nối hoàn chỉnh REST API `fetch_cloud_inventory`, `cloud_add_item`, `cloud_equip_item`, `cloud_unequip_slot`, `cloud_delete_item`, `fetch_cloud_runes`, `cloud_upsert_rune` trong `scripts/player_profile.gd`.
+
+---
+
+## Phiên làm việc: 23–24/12/2026 (Tối)
+
+### 1. Bàn phím Pixel tự động nhận diện máy & Rung phản hồi
+- `scripts/pixel_keyboard.gd` & `scripts/main.gd`:
+  - Tự động nhận diện điện thoại vs PC và co giãn chiều cao bàn phím (`210px` / `226px` / `242px`) + tự chừa vùng thanh vuốt đáy (`DisplayServer.get_display_safe_area()`).
+  - Bố cục QWERTY chuẩn Gboard/iOS (chiều rộng phím đồng đều `33px` cả 3 hàng, lệch nửa phím).
+  - Thêm bong bóng phóng to chữ cái khi chạm (Key Preview Popup `0.14s`).
+  - Tự động bật rung phản hồi `Input.vibrate_handheld(16)` trên điện thoại; bật `permissions/vibrate=true` trong `export_presets.cfg`.
+
+### 2. Nâng cấp Chiến đấu, Đăng nhập & Tab Túi kiểu Diablo
+- **Sửa lệch vị trí VFX Skill/Rune (`scripts/main.gd`):** Đổi `_spawn_vfx()` sang `_projectiles_container.add_child(vfx)` để hiệu ứng nổ chính xác ngay tại vị trí quái trên mọi màn hình.
+- **Nút Tạm dừng (`||`) & Popup Tiếp tục / Thoát (`scripts/main.gd`):** Dùng giao diện pixel-art có sẵn (`$ModalLayer/ModalBox`, `btn_gold.png`, `btn_slate.png`), hỗ trợ nút Back Android, đóng băng trận đấu (`get_tree().paused = true`).
+- **Bỏ màn hình nâng cấp `WAVE CLEAR / Chọn 1 nâng cấp` (`scripts/main.gd`):** Xong đợt quái chuyển thẳng sang di chuyển tới đợt tiếp theo cho mượt nhịp.
+- **Đăng nhập gọn & Tự động đăng nhập (`scripts/start_screen.gd`):** Bỏ 3 nút `TIẾP TỤC`, `KHÁCH`, `🏆 RANK`; tài khoản đã đăng nhập lần đầu sẽ tự động vào thẳng Sảnh ở các lần mở game sau.
+- **Tab Túi kiểu Diablo (`scripts/lobby.gd`, `scripts/player_profile.gd`):**
+  - Bố cục Paper-Doll: Nhân vật động đứng trên bệ vòng tròn ma pháp (`inv_hero_pedestal.png`), 3 ô trái (`Mũ / Áo / Giày`) + 3 ô phải (`Vũ Khí / Dây Chuyền / Nhẫn`) với 6 khung bóng mờ (`inv_slot_*.png`), thanh 5 ổ Cổ Ngữ lục giác (`inv_rune_bar.png`).
+  - Cho phép **Tháo đồ** mọi bậc (kể cả T1) về túi đồ; bỏ nhãn `T1`/`+6` đè trên ô; phóng to icon lấp đầy ô (vũ khí zoom nửa đầu chéo 42°).
+  - Thêm **phát sáng viền & nền ô theo 5 bậc hiếm (`T1 → T5`)** cho cả ô đang mặc và lưới túi đồ.
+  - Thay khung phẳng trong Popup Chi tiết sang khung pixel-art thật (`ui_stat_tile_frame.png`, `ui_info_box_frame.png`) và căn thoáng chữ.
+- **Cập nhật & làm sạch Asset:**
+  - Thay mới **75 icon trang phục chuẩn vuông 1:1** (`Mũ / Áo / Giày` T1–T5 cho đủ 5 hệ) và lưu bộ prompt chuẩn vào `docs/gear_vibrant_prompts_batch.txt`.
+  - Khử sạch viền tím/hồng JPEG trên **92 file Gear/Inv**, **63 file UI**, **60 sprite nhân vật**; xóa sạch dấu sao Gemini trên `ui_login_panel.png`, `ui_leaderboard_frame.png` và `rail_tower.png`.
+
+---
+
+## Hướng dẫn Build & Cài APK lên điện thoại Android (Godot 4.8)
+
+### 1. Công cụ cần cài (1 lần duy nhất, KHÔNG cần Android Studio)
+1. **Java JDK 17:**
+   ```powershell
+   winget install EclipseAdoptium.Temurin.17.JDK
+   ```
+2. **Android Command-line Tools:**
+   - Tải tại: https://developer.android.com/studio#command-line-tools-only (bản Windows `.zip`).
+   - Giải nén vào `C:\Users\<TenMay>\AppData\Local\Android\Sdk\cmdline-tools\latest\` (chứa `bin\sdkmanager.bat`).
+   - Chạy lệnh tải gói SDK cho Godot 4.8:
+     ```powershell
+     cmd /c "`"$env:LOCALAPPDATA\Android\Sdk\cmdline-tools\latest\bin\sdkmanager.bat`" --sdk_root=`"$env:LOCALAPPDATA\Android\Sdk`" `"platform-tools`" `"build-tools;36.1.0`" `"platforms;android-36`""
+     ```
+3. **Tạo Debug Keystore (1 lần):**
+   ```powershell
+   & "C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot\bin\keytool.exe" -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore "$env:USERPROFILE\.android\debug.keystore" -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+   ```
+
+### 2. Cấu hình trong Godot Editor & Xuất `.apk`
+1. **Editor → Manage Export Templates → Download and Install** (tải bộ template `4.8.stable`).
+2. **Editor → Editor Settings → Export → Android:**
+   - `Java SDK Path`: `C:\Program Files\Eclipse Adoptium\jdk-17...`
+   - `Android SDK Path`: `C:\Users\<TenMay>\AppData\Local\Android\Sdk`
+   - `Debug Keystore`: `C:\Users\<TenMay>\.android\debug.keystore` (`androiddebugkey` / `android`)
+3. **Project → Export → Add... → Android:**
+   - `App Name`: `Fantasy Typing` · `Launcher Icon (192x192)`: `res://assets/icon.png` · `Splash Icon`: `res://assets/munjo_logo.png`
+   - **Permissions:** tích **`Internet`**, **`Access Network State`**, **`Vibrate`**.
+   - *(Trong `project.godot` đã bật sẵn `window/handheld/orientation=1` (khóa dọc) và `textures/vram_compression/import_etc2_astc=true`)*.
+4. Bấm **Export Project...** → lưu `FantasyTyping.apk` (tích **Export With Debug**) → gửi sang điện thoại Android và cho phép *Cài đặt từ nguồn không xác định* để cài chơi thử.

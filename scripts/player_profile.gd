@@ -370,10 +370,10 @@ func equip_item(item_id: String) -> Dictionary:
 	if not bool(chk["ok"]):
 		return chk
 	var slot: String = str(item.get("slot", "armor"))
-	var old_tier: int = int(equipped_gear.get(slot, 1))
+	var old_tier: int = int(equipped_gear.get(slot, 0))
 	equipped_gear[slot] = clampi(int(item.get("tier", 1)), 1, 5)
 	inventory_items.remove_at(idx)
-	if old_tier > 1:
+	if old_tier >= 1:
 		var old_cls: String = "any" if (slot == "ring" or slot == "amulet") else hero_class
 		inventory_items.append({
 			"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
@@ -429,9 +429,9 @@ func unequip_slot(slot: String) -> bool:
 	if not equipped_gear.has(slot):
 		return false
 	var cur_tier: int = int(equipped_gear[slot])
-	if cur_tier <= 1:
+	if cur_tier < 1:
 		return false
-	equipped_gear[slot] = 1
+	equipped_gear[slot] = 0
 	var cls_val: String = "any" if (slot == "ring" or slot == "amulet") else hero_class
 	var item: Dictionary = {
 		"id": "it_%d_%d" % [Time.get_ticks_msec(), randi_range(100, 999)],
@@ -529,7 +529,7 @@ func load_profile() -> void:
 		if typeof(g_val) == TYPE_DICTIONARY:
 			for k in equipped_gear.keys():
 				if g_val.has(k):
-					equipped_gear[k] = clampi(int(g_val[k]), 1, 5)
+					equipped_gear[k] = clampi(int(g_val[k]), 0, 5)
 		var inv_val = parsed.get("inventory_items", null)
 		if typeof(inv_val) == TYPE_ARRAY:
 			inventory_items = inv_val.duplicate(true)

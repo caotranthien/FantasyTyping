@@ -54,6 +54,8 @@ var _hero_passive_body_lbl: Label
 
 # Inventory Tab
 var _inv_title: Label
+var _inv_hero_sprite: AnimatedSprite2D
+var _inv_gear_bgs: Dictionary = {}
 var _inv_gear_icons: Dictionary = {}
 var _inv_gear_lbls: Dictionary = {}
 var _inv_rune_btns: Dictionary = {}
@@ -633,22 +635,44 @@ func _build_inventory_tab() -> void:
 	card.size = Vector2(332, 496)
 	view.add_child(card)
 
-	_inv_title = _make_section_title(view, Vector2(56, 86), Vector2(248, 36), 11)
+	_inv_title = _make_section_title(view, Vector2(56, 84), Vector2(248, 34), 11)
 
-	# 6-Slot Equipment Grid (2 rows x 3 cols)
-	var slot_ids: Array = ["weapon", "helmet", "armor", "boots", "ring", "amulet"]
-	for i in range(slot_ids.size()):
-		var sid: String = str(slot_ids[i])
-		var col_i: int = i % 3
-		var row_i: int = i / 3
-		var sx: float = 56.0 + float(col_i) * 85.0
-		var sy: float = 130.0 + float(row_i) * 82.0
+	# --- Diablo-style Paper-Doll Section ---
+	# Center Gothic Archway & Glowing Cyan Magic Pedestal
+	var ped: TextureRect = TextureRect.new()
+	ped.texture = _load_tex(UI_DIR + "inv_hero_pedestal.png")
+	ped.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ped.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	ped.clip_contents = true
+	ped.position = Vector2(118, 124)
+	ped.size = Vector2(124, 158)
+	view.add_child(ped)
+
+	# Live Animated Hero standing on the magic circle
+	_inv_hero_sprite = AnimatedSprite2D.new()
+	_inv_hero_sprite.position = Vector2(180, 214)
+	_inv_hero_sprite.scale = Vector2(1.45, 1.45)
+	view.add_child(_inv_hero_sprite)
+
+	# 6 Equipment Slots: Left column (helmet, armor, boots), Right column (weapon, amulet, ring)
+	var slot_positions: Dictionary = {
+		"helmet": Vector2(56, 126),
+		"armor": Vector2(56, 179),
+		"boots": Vector2(56, 232),
+		"weapon": Vector2(250, 126),
+		"amulet": Vector2(250, 179),
+		"ring": Vector2(250, 232),
+	}
+	var slot_ids: Array = ["helmet", "armor", "boots", "weapon", "amulet", "ring"]
+	for sid_v in slot_ids:
+		var sid: String = str(sid_v)
+		var spos: Vector2 = slot_positions[sid]
 
 		var slot_btn: Button = Button.new()
-		slot_btn.position = Vector2(sx, sy)
-		slot_btn.size = Vector2(78, 76)
+		slot_btn.position = spos
+		slot_btn.size = Vector2(54, 50)
 		slot_btn.focus_mode = Control.FOCUS_NONE
-		var sb_n: StyleBoxTexture = _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 4.0, 4.0)
+		var sb_n: StyleBoxTexture = _make_tex_panel("inv_slot_%s.png" % sid, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
 		var sb_h: StyleBoxTexture = sb_n.duplicate()
 		sb_h.modulate_color = Color(1.18, 1.15, 1.08, 1.0)
 		slot_btn.add_theme_stylebox_override("normal", sb_n)
@@ -657,55 +681,78 @@ func _build_inventory_tab() -> void:
 		slot_btn.pressed.connect(func(): _on_gear_slot_pressed(sid))
 		view.add_child(slot_btn)
 
+		# Inner dark cover hides the empty silhouette whenever an item IS equipped
+		var cover: ColorRect = ColorRect.new()
+		cover.color = Color("#181520")
+		cover.position = Vector2(6, 6)
+		cover.size = Vector2(42, 38)
+		cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cover.visible = (sid == "weapon")
+		slot_btn.add_child(cover)
+		_inv_gear_bgs[sid] = cover
+
 		var ic: TextureRect = TextureRect.new()
 		if sid == "weapon":
-			slot_btn.clip_contents = true
-			ic.position = Vector2(6, -5)
-			ic.size = Vector2(66, 62)
-			ic.pivot_offset = Vector2(33, 31)
+			cover.clip_contents = true
+			ic.position = Vector2(-28, -10)
+			ic.size = Vector2(96, 96)
+			ic.pivot_offset = Vector2(48, 32)
 			ic.rotation_degrees = 42.0
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cover.add_child(ic)
+			_inv_gear_icons[sid] = ic
 		else:
-			ic.position = Vector2(19, 9)
-			ic.size = Vector2(40, 38)
-		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_btn.add_child(ic)
-		_inv_gear_icons[sid] = ic
+			ic.position = Vector2(5, 4)
+			ic.size = Vector2(44, 42)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			slot_btn.add_child(ic)
+			_inv_gear_icons[sid] = ic
 
 		var gl: Label = Label.new()
-		gl.position = Vector2(10, 47)
-		gl.size = Vector2(58, 15)
+		gl.position = Vector2(2, 34)
+		gl.size = Vector2(50, 14)
 		gl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
 		gl.vertical_alignment = VerticalAlignment.VERTICAL_ALIGNMENT_CENTER
 		gl.clip_text = true
 		gl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		gl.add_theme_font_size_override("font_size", 9)
+		gl.add_theme_font_size_override("font_size", 8)
 		gl.add_theme_color_override("font_color", Color("#ffe6a3"))
 		gl.add_theme_color_override("font_outline_color", Color("#000000"))
 		gl.add_theme_constant_override("outline_size", 3)
 		slot_btn.add_child(gl)
 		_inv_gear_lbls[sid] = gl
 
-	# 5 compact Rune slots directly beneath the 6 equipped gear slots
+	# Hexagonal 5-Rune Socket Bar beneath the hero pedestal
+	var rune_bar: TextureRect = TextureRect.new()
+	rune_bar.texture = _load_tex(UI_DIR + "inv_rune_bar.png")
+	rune_bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rune_bar.stretch_mode = TextureRect.STRETCH_SCALE
+	rune_bar.position = Vector2(88, 286)
+	rune_bar.size = Vector2(184, 38)
+	view.add_child(rune_bar)
+
+	var empty_sb: StyleBoxEmpty = StyleBoxEmpty.new()
 	for i in range(PlayerProfile.RUNE_ORDER.size()):
 		var rid: String = str(PlayerProfile.RUNE_ORDER[i])
 		var rbtn: Button = Button.new()
-		rbtn.position = Vector2(56.0 + float(i) * 51.0, 292.0)
-		rbtn.size = Vector2(44, 34)
+		rbtn.position = Vector2(96.0 + float(i) * 34.0, 291.0)
+		rbtn.size = Vector2(30, 28)
 		rbtn.focus_mode = Control.FOCUS_NONE
-		var rsb: StyleBoxFlat = _make_box_style(Color("#151020"), Color("#4a3f5c"), 2, 4)
-		rbtn.add_theme_stylebox_override("normal", rsb)
-		rbtn.add_theme_stylebox_override("hover", rsb)
-		rbtn.add_theme_stylebox_override("pressed", rsb)
-		rbtn.add_theme_stylebox_override("disabled", rsb)
+		rbtn.add_theme_stylebox_override("normal", empty_sb)
+		rbtn.add_theme_stylebox_override("hover", empty_sb)
+		rbtn.add_theme_stylebox_override("pressed", empty_sb)
+		rbtn.add_theme_stylebox_override("disabled", empty_sb)
 		rbtn.pressed.connect(func(): _on_rune_slot_pressed(rid))
 		view.add_child(rbtn)
 		_inv_rune_btns[rid] = rbtn
 
 		var ric: TextureRect = TextureRect.new()
-		ric.position = Vector2(10, 5)
-		ric.size = Vector2(24, 24)
+		ric.position = Vector2(4, 3)
+		ric.size = Vector2(22, 22)
 		ric.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ric.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		ric.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -714,15 +761,15 @@ func _build_inventory_tab() -> void:
 
 	# Recessed dark obsidian inventory tray behind the 4-column RPG Grid
 	var bag_tray: Panel = Panel.new()
-	bag_tray.position = Vector2(52, 332)
-	bag_tray.size = Vector2(256, 188)
+	bag_tray.position = Vector2(52, 328)
+	bag_tray.size = Vector2(256, 194)
 	bag_tray.add_theme_stylebox_override("panel", _make_tex_panel("ui_info_box_frame.png", 18.0, 18.0, 14.0, 14.0, 8.0, 8.0))
 	view.add_child(bag_tray)
 
 	# Scrollable 4-column RPG Inventory Grid (KHO ĐỒ)
 	_inv_bag_scroll = ScrollContainer.new()
-	_inv_bag_scroll.position = Vector2(68, 348)
-	_inv_bag_scroll.size = Vector2(224, 156)
+	_inv_bag_scroll.position = Vector2(68, 344)
+	_inv_bag_scroll.size = Vector2(224, 162)
 	_inv_bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	view.add_child(_inv_bag_scroll)
 
@@ -740,19 +787,31 @@ func _refresh_inventory_list(en_lang: bool) -> void:
 	for c in _inv_bag_grid.get_children():
 		c.queue_free()
 
-	var tier_cols: Array = [Color("#b8aec9"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
+	var tier_cols: Array = [Color("#8e869c"), Color("#38d9ff"), Color("#ff7b29"), Color("#ffd84d"), Color("#d966ff")]
+	var glow_sizes: Array = [0, 3, 5, 7, 9]
 	var total_slots: int = maxi(12, PlayerProfile.inventory_items.size())
 	for idx in range(total_slots):
 		var cell: Button = Button.new()
 		cell.custom_minimum_size = Vector2(50, 50)
+		cell.clip_contents = true
 		cell.focus_mode = Control.FOCUS_NONE
 		var has_item: bool = (idx < PlayerProfile.inventory_items.size())
-		var border_col: Color = Color("#4a3f5c")
+		var border_col: Color = Color("#3e364d")
+		var g_size: int = 0
+		var bg_col: Color = Color("#15111e")
 		if has_item:
 			var it_t: int = clampi(int(PlayerProfile.inventory_items[idx].get("tier", 1)), 1, 5)
 			border_col = tier_cols[it_t - 1]
-		var sb: StyleBoxFlat = _make_box_style(Color("#151020"), border_col, 2, 4)
-		var sb_h: StyleBoxFlat = _make_box_style(Color("#251c38"), border_col.lightened(0.2), 2, 4)
+			g_size = int(glow_sizes[it_t - 1])
+			if it_t >= 2:
+				bg_col = Color("#15111e").lerp(border_col, 0.14)
+		var sb: StyleBoxFlat = _make_box_style(bg_col, border_col, 2, 4)
+		if g_size > 0:
+			sb.shadow_color = Color(border_col.r, border_col.g, border_col.b, 0.55)
+			sb.shadow_size = g_size
+		var sb_h: StyleBoxFlat = sb.duplicate()
+		sb_h.bg_color = bg_col.lightened(0.12)
+		sb_h.border_color = border_col.lightened(0.2)
 		cell.add_theme_stylebox_override("normal", sb)
 		cell.add_theme_stylebox_override("hover", sb_h)
 		cell.add_theme_stylebox_override("pressed", sb)
@@ -775,27 +834,20 @@ func _refresh_inventory_list(en_lang: bool) -> void:
 		if icls != "any":
 			g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [icls, sid, tier]
 		var ic: TextureRect = TextureRect.new()
-		ic.texture = _load_tex(g_path)
-		ic.position = Vector2(7, 6)
-		ic.size = Vector2(36, 36)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ic.offset_left = 4.0
+		ic.offset_top = 4.0
+		ic.offset_right = -4.0
+		ic.offset_bottom = -4.0
 		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ic.texture = _load_tex(g_path)
 		if not can_eq:
 			ic.modulate = Color(0.65, 0.65, 0.72, 0.85)
+		elif tier >= 3:
+			ic.modulate = Color(1.12, 1.12, 1.12, 1.0)
 		cell.add_child(ic)
-
-		var t_lbl: Label = Label.new()
-		t_lbl.text = "T%d" % tier
-		t_lbl.position = Vector2(22, 33)
-		t_lbl.size = Vector2(24, 14)
-		t_lbl.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_RIGHT
-		t_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		t_lbl.add_theme_font_size_override("font_size", 9)
-		t_lbl.add_theme_color_override("font_color", tier_cols[tier - 1])
-		t_lbl.add_theme_color_override("font_outline_color", Color("#000000"))
-		t_lbl.add_theme_constant_override("outline_size", 3)
-		cell.add_child(t_lbl)
 
 		cell.pressed.connect(func(): _open_item_detail_modal(it, iid, en_lang))
 
@@ -851,9 +903,14 @@ func _on_gear_slot_pressed(slot_id: String) -> void:
 	var en_lang: bool = (PlayerProfile.language == "en")
 	var slot_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo Giáp", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây Chuyền"}
 	var slot_en: Dictionary = {"helmet": "Helmet", "armor": "Armor", "boots": "Boots", "ring": "Ring", "amulet": "Amulet"}
-	var tier: int = clampi(int(PlayerProfile.equipped_gear.get(slot_id, 1)), 1, 5)
-	var rar: String = PlayerProfile.get_rarity_name(tier, en_lang)
+	var tier: int = clampi(int(PlayerProfile.equipped_gear.get(slot_id, 0)), 0, 5)
 	var sname: String = str(slot_en.get(slot_id, slot_id)) if en_lang else str(slot_vi.get(slot_id, slot_id))
+	if tier <= 0:
+		var empty_title: String = "%s (%s)" % [sname.to_upper(), "EMPTY" if en_lang else "TRỐNG"]
+		var empty_body: String = "No item equipped in this slot.\nTap an item in your bag below to equip." if en_lang else "Ô trang bị đang trống.\nBấm vào món đồ trong túi bên dưới để trang bị."
+		_show_modal(empty_title, empty_body, "", Callable(), false)
+		return
+	var rar: String = PlayerProfile.get_rarity_name(tier, en_lang)
 	var cp_b: int = maxi(0, tier - 1) * 45
 	var title: String = "%s T%d (%s)" % [sname.to_upper(), tier, rar]
 	var body: String = (
@@ -865,13 +922,10 @@ func _on_gear_slot_pressed(slot_id: String) -> void:
 	if slot_id == "helmet" or slot_id == "armor" or slot_id == "boots":
 		g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [PlayerProfile.hero_class, slot_id, tier]
 	var tier_cols: Array = [Color("#b8aec9"), Color("#5ce1ff"), Color("#ff7b3b"), Color("#ffd859"), Color("#d98cff")]
-	if tier > 1:
-		_show_modal(title, body, "UNEQUIP" if en_lang else "THÁO ĐỒ", func():
-			PlayerProfile.unequip_slot(slot_id)
-			_refresh_all()
-		)
-	else:
-		_show_modal(title, body + ("\n(Starter gear)" if en_lang else "\n(Đồ cơ bản mặc định)"), "", Callable(), false)
+	_show_modal(title, body, "UNEQUIP" if en_lang else "THÁO ĐỒ", func():
+		PlayerProfile.unequip_slot(slot_id)
+		_refresh_all()
+	)
 	_set_modal_icon(g_path, tier_cols[tier - 1])
 
 
@@ -1121,20 +1175,20 @@ func _build_info_modal() -> void:
 	_info_icon_box.position = Vector2(148, 214)
 	_info_icon_box.size = Vector2(64, 64)
 	_info_icon_box.visible = false
-	_info_icon_box.add_theme_stylebox_override("panel", _make_box_style(Color("#151020"), Color("#ffd859"), 2, 6))
+	_info_icon_box.add_theme_stylebox_override("panel", _make_tex_panel("ui_stat_tile_frame.png", 10.0, 10.0, 8.0, 8.0, 4.0, 4.0))
 	_info_modal.add_child(_info_icon_box)
 
 	_info_icon_rect = TextureRect.new()
-	_info_icon_rect.position = Vector2(8, 8)
-	_info_icon_rect.size = Vector2(48, 48)
+	_info_icon_rect.position = Vector2(10, 10)
+	_info_icon_rect.size = Vector2(44, 44)
 	_info_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_info_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_info_icon_box.add_child(_info_icon_rect)
 
 	var body_panel: PanelContainer = PanelContainer.new()
-	body_panel.position = Vector2(60, 282)
-	body_panel.size = Vector2(240, 52)
-	body_panel.add_theme_stylebox_override("panel", _make_box_style(Color(0.08, 0.06, 0.13, 0.94), Color("#5c4b70"), 2, 5))
+	body_panel.position = Vector2(54, 276)
+	body_panel.size = Vector2(252, 62)
+	body_panel.add_theme_stylebox_override("panel", _make_tex_panel("ui_info_box_frame.png", 16.0, 16.0, 12.0, 12.0, 18.0, 14.0))
 	_info_modal.add_child(body_panel)
 
 	_info_body = Label.new()
@@ -1146,7 +1200,7 @@ func _build_info_modal() -> void:
 	body_panel.add_child(_info_body)
 
 	_info_action_btn = _make_tex_btn("NHẬN", "btn_gold.png", Color("#fff9e6"), 36.0, 11)
-	_info_action_btn.position = Vector2(74, 336)
+	_info_action_btn.position = Vector2(74, 342)
 	_info_action_btn.size = Vector2(212, 36)
 	_info_action_btn.pressed.connect(func():
 		if _info_action_cb.is_valid():
@@ -1492,24 +1546,42 @@ func _refresh_all() -> void:
 
 	# Update 6-slot equipment icons & labels
 	var en_lang: bool = (PlayerProfile.language == "en")
+	if _inv_hero_sprite and _home_hero_sprite and _home_hero_sprite.sprite_frames != null:
+		_inv_hero_sprite.sprite_frames = _home_hero_sprite.sprite_frames
+		if _inv_hero_sprite.sprite_frames.has_animation("idle"):
+			_inv_hero_sprite.play("idle")
+
+	var eq_tier_cols: Array = [Color("#181520"), Color("#163447"), Color("#3f2014"), Color("#423512"), Color("#361747")]
 	if _inv_gear_icons.has("weapon"):
 		var w_ic: TextureRect = _inv_gear_icons["weapon"]
 		w_ic.texture = weapon_tex
+		w_ic.modulate = Color(1.12, 1.12, 1.12, 1.0) if tier >= 3 else Color(1, 1, 1, 1)
+		if _inv_gear_bgs.has("weapon"):
+			var w_bg: ColorRect = _inv_gear_bgs["weapon"]
+			w_bg.color = eq_tier_cols[clampi(tier - 1, 0, 4)]
 		var w_lb: Label = _inv_gear_lbls["weapon"]
-		w_lb.text = ("Wpn +%d" % PlayerProfile.weapon_level) if en_lang else ("VK +%d" % PlayerProfile.weapon_level)
-	var slot_names_vi: Dictionary = {"helmet": "Mũ", "armor": "Áo", "boots": "Giày", "ring": "Nhẫn", "amulet": "Dây"}
-	var slot_names_en: Dictionary = {"helmet": "Helm", "armor": "Armor", "boots": "Boots", "ring": "Ring", "amulet": "Amulet"}
+		w_lb.text = ""
 	for sid in ["helmet", "armor", "boots", "ring", "amulet"]:
-		var gt: int = clampi(int(PlayerProfile.equipped_gear.get(sid, 1)), 1, 5)
-		var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [sid, gt]
-		if sid == "helmet" or sid == "armor" or sid == "boots":
-			g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [cls_id, sid, gt]
+		var gt: int = clampi(int(PlayerProfile.equipped_gear.get(sid, 0)), 0, 5)
 		if _inv_gear_icons.has(sid):
 			var g_ic: TextureRect = _inv_gear_icons[sid]
-			g_ic.texture = _load_tex(g_path)
 			var g_lb: Label = _inv_gear_lbls[sid]
-			var sname: String = str(slot_names_en[sid]) if en_lang else str(slot_names_vi[sid])
-			g_lb.text = "%s T%d" % [sname, gt]
+			g_lb.text = ""
+			if gt <= 0:
+				if _inv_gear_bgs.has(sid):
+					var c_bg: ColorRect = _inv_gear_bgs[sid]
+					c_bg.visible = false
+				g_ic.texture = null
+			else:
+				if _inv_gear_bgs.has(sid):
+					var c_bg: ColorRect = _inv_gear_bgs[sid]
+					c_bg.visible = true
+					c_bg.color = eq_tier_cols[clampi(gt - 1, 0, 4)]
+				var g_path: String = "res://assets/sprites/gear/%s_t%d.png" % [sid, gt]
+				if sid == "helmet" or sid == "armor" or sid == "boots":
+					g_path = "res://assets/sprites/gear/%s_%s_t%d.png" % [cls_id, sid, gt]
+				g_ic.texture = _load_tex(g_path)
+				g_ic.modulate = Color(1.12, 1.12, 1.12, 1.0) if gt >= 3 else Color(1, 1, 1, 1)
 
 	# Update 5 compact Rune slots beneath equipped gear (empty until discovered)
 	for rid in PlayerProfile.RUNE_ORDER:
@@ -1522,18 +1594,14 @@ func _refresh_all() -> void:
 		var equipped: bool = owned and PlayerProfile.equipped_runes.has(fixed_key)
 		rbtn.disabled = not owned
 		r_ic.visible = owned
+		var empty_r: StyleBoxEmpty = StyleBoxEmpty.new()
+		rbtn.add_theme_stylebox_override("normal", empty_r)
+		rbtn.add_theme_stylebox_override("hover", empty_r)
+		rbtn.add_theme_stylebox_override("pressed", empty_r)
+		rbtn.add_theme_stylebox_override("disabled", empty_r)
 		if owned:
 			r_ic.texture = _load_tex("res://assets/sprites/runes/rune_%s.png" % rid_s)
-			var bcol: Color = Color(str(rinfo["border"])) if equipped else Color("#7d6f96")
-			var bgcol: Color = Color(str(rinfo["bg"])) if equipped else Color("#1c152b")
-			var sb_r: StyleBoxFlat = _make_box_style(bgcol, bcol, 2, 4)
-			rbtn.add_theme_stylebox_override("normal", sb_r)
-			rbtn.add_theme_stylebox_override("hover", sb_r)
-			rbtn.add_theme_stylebox_override("pressed", sb_r)
-		else:
-			var sb_e: StyleBoxFlat = _make_box_style(Color("#151020"), Color("#3e3450"), 2, 4)
-			rbtn.add_theme_stylebox_override("normal", sb_e)
-			rbtn.add_theme_stylebox_override("disabled", sb_e)
+			r_ic.modulate = Color(1.0, 1.0, 1.0, 1.0) if equipped else Color(0.75, 0.75, 0.75, 0.85)
 
 	_hero_name_lbl.text = "%s • Lv.%d (%s)" % [PlayerProfile.hero_name, PlayerProfile.hero_level, str(cd["name"])]
 	_hero_cp_val_lbl.text = ("CP %d" % cp) if en_lang else ("Lực chiến: %d" % cp)

@@ -84,6 +84,7 @@ func _ready() -> void:
 	_keyboard.ult_pressed.connect(_on_ult_activate)
 
 	_style_modal_box()
+	_build_pause_button()
 	AudioManager.play_bgm("combat")
 	_start_new_run()
 
@@ -91,12 +92,16 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and is_node_ready():
 		_apply_responsive_layout()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		if not get_tree().paused and (_state == State.PLAYING or _state == State.TRAVELING):
+			_open_pause_modal()
 
 
 func _apply_responsive_layout() -> void:
 	var vh: float = maxf(640.0, get_viewport_rect().size.y)
-	var kb_h: float = 210.0
-	var kb_y: float = vh - kb_h
+	var kb_h: float = _keyboard.get_recommended_height(vh)
+	var bottom_margin: float = _keyboard.get_recommended_bottom_margin(vh)
+	var kb_y: float = vh - kb_h - bottom_margin
 	_keyboard.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_keyboard.position = Vector2(0.0, kb_y)
 	_keyboard.size = Vector2(360.0, kb_h)
@@ -565,7 +570,7 @@ func _spawn_vfx(path: String, pos: Vector2, frame_w: int, fps: float = 14.0, sc:
 	vfx.scale = Vector2(sc, sc)
 	vfx.z_index = 25
 	vfx.animation_finished.connect(vfx.queue_free)
-	add_child(vfx)
+	_projectiles_container.add_child(vfx)
 	vfx.play("play")
 
 
@@ -750,40 +755,14 @@ func _clear_modal_body() -> void:
 
 
 func _open_skill_select() -> void:
-	_state = State.SKILL_SELECT
-	_modal_layer.visible = true
-	_clear_modal_body()
-
-	var banner_tex: Texture2D = _load_ui_tex("ui_wave_clear_banner.png")
-	if banner_tex != null:
-		_modal_title.visible = false
-		var b_rect: TextureRect = TextureRect.new()
-		b_rect.texture = banner_tex
-		b_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		b_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		b_rect.custom_minimum_size = Vector2(0, 64)
-		_modal_body.add_child(b_rect)
-	else:
-		_modal_title.visible = true
-		_modal_title.text = "WAVE %d CLEAR!" % _wave
-		_modal_title.add_theme_color_override("font_color", Color("#ffd859"))
-		_modal_title.add_theme_color_override("font_outline_color", Color("#1b0f06"))
-		_modal_title.add_theme_constant_override("outline_size", 4)
-
-	var sub: Label = Label.new()
-	sub.text = "Chọn 1 nâng cấp"
-	sub.horizontal_alignment = HorizontalAlignment.HORIZONTAL_ALIGNMENT_CENTER
-	sub.add_theme_font_size_override("font_size", 11)
-	sub.add_theme_color_override("font_color", Color("#cfc4de"))
-	_modal_body.add_child(sub)
-
-	var choices: Array = SKILL_POOL.duplicate()
-	choices.shuffle()
-	for i in range(3):
-		var sk: Dictionary = choices[i]
-		var btn: Button = _make_tex_btn("%s\n%s" % [str(sk["name"]), str(sk["desc"])], "ui_skill_card_frame.png", Color("#fff4d6"), 64.0, 11)
-		btn.pressed.connect(_on_skill_chosen.bind(str(sk["id"])))
-		_modal_body.add_child(btn)
+	_modal_layer.visible = false
+	_update_hud()
+	_arena.add_popup(Vector2(120, 170), "WAVE %d CLEAR!" % _wave, Color("#ffd859"))
+	# Go straight to walking forward to the next wave without the upgrade modal
+	_state = State.TRAVELING
+	_travel_timer = 0.0
+	_biome_switched = false
+	_arena.set_traveling(true)
 
 
 func _on_skill_chosen(skill_id: String) -> void:
@@ -910,3 +889,56 @@ func _open_game_over() -> void:
 	var home: Button = _make_tex_btn("MAIN LOBBY" if en else "MÀN HÌNH CHÍNH", "btn_slate.png", Color("#f2ebf7"), 38.0, 11)
 	home.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/lobby.tscn"))
 	_modal_body.add_child(home)
+
+
+func _build_pause_button() -> void:
+	var hbox: HBoxContainer = $TopHUD/HBox
+	var pause_btn: Button = _make_tex_btn("||", "btn_slate.png", Color("#ffe596"), 26.0, 11)
+	pause_btn.custom_minimum_size = Vector2(28.0, 26.0)
+	pause_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
+	pause_btn.process_mode = Node.PROCESS_MODE_ALWAYS
+	pause_btn.pressed.connect(_on_pause_pressed)
+	hbox.add_child(pause_btn)
+	_modal_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _on_pause_pressed() -> void:
+	if get_tree().paused:
+		_close_pause_modal()
+	elif _state == State.PLAYING or _state == State.TRAVELING:
+		_open_pause_modal()
+
+
+func _open_pause_modal() -> void:
+	if _modal_layer.visible:
+		return
+	get_tree().paused = true
+	for child in _modal_body.get_children():
+		child.queue_free()
+
+	var en: bool = (PlayerProfile.language == "en")
+	_modal_layer.visible = true
+	_modal_box.position = Vector2(36.0, 170.0)
+	_modal_box.size = Vector2(288.0, 210.0)
+	_modal_title.visible = true
+	_modal_title.text = "PAUSED" if en else "TẠM DỪNG"
+	_modal_title.add_theme_font_size_override("font_size", 20)
+	_modal_title.add_theme_color_override("font_color", Color("#ffd859"))
+	_modal_title.add_theme_color_override("font_outline_color", Color("#170d06"))
+	_modal_title.add_theme_constant_override("outline_size", 4)
+
+	var resume_btn: Button = _make_tex_btn("RESUME" if en else "TIẾP TỤC", "btn_gold.png", Color("#fff9e6"), 44.0, 13)
+	resume_btn.pressed.connect(_close_pause_modal)
+	_modal_body.add_child(resume_btn)
+
+	var exit_btn: Button = _make_tex_btn("EXIT TO LOBBY" if en else "THOÁT RA SẢNH", "btn_slate.png", Color("#f2ebf7"), 40.0, 12)
+	exit_btn.pressed.connect(func():
+		get_tree().paused = false
+		get_tree().change_scene_to_file("res://scenes/lobby.tscn")
+	)
+	_modal_body.add_child(exit_btn)
+
+
+func _close_pause_modal() -> void:
+	_modal_layer.visible = false
+	get_tree().paused = false
